@@ -11,9 +11,24 @@
   "background_color": "#f6f5ef",
   "theme_color": "#4b5d2a",
   "icons": [
-    { "src": "icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icono-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icono-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icono-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "share_target": {
     "action": "./compartir",
@@ -22,7 +37,73 @@
     "params": {
       "title": "titulo",
       "text": "texto",
-      "files": [{ "name": "archivos", "accept": ["application/pdf", ".pdf", "image/jpeg", "image/png", "image/webp", ".jpg", ".jpeg", ".png", ".webp"] }]
+      "files": [
+        {
+          "name": "archivos",
+          "accept": [
+            "application/pdf",
+            ".pdf",
+            "image/jpeg",
+            "image/png",
+            "image/webp",
+            ".jpg",
+            ".jpeg",
+            ".png",
+            ".webp"
+          ]
+        }
+      ]
     }
-  }
+  },
+  "shortcuts": [
+    {
+      "name": "Hoy igual que el último día",
+      "short_name": "Igual que ayer",
+      "description": "Misma gente, finca y faena",
+      "url": "./?a=igual",
+      "icons": [
+        {
+          "src": "icono-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Apuntar jornada",
+      "short_name": "Jornada",
+      "url": "./?a=jornada",
+      "icons": [
+        {
+          "src": "icono-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Apuntar pesada",
+      "short_name": "Pesada",
+      "url": "./?a=pesada",
+      "icons": [
+        {
+          "src": "icono-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Dímelo y lo apunto",
+      "short_name": "Dictar",
+      "url": "./?a=dictado",
+      "icons": [
+        {
+          "src": "icono-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
 }

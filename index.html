@@ -188,8 +188,8 @@ details.adv{margin:4px 0 10px}details.adv summary{cursor:pointer;color:var(--olv
 
 <script>
 // ===== Configuración =====
-const VERSION = '3.55';
-const VERSION_FECHA = '3 nov 2026';
+const VERSION = '3.56';
+const VERSION_FECHA = '28 nov 2026';
 const CREDITOS = `Olivas v${VERSION} (${VERSION_FECHA}) · © 2026 Alfonso Carrascosa Martínez · Hecha con Claude (Anthropic)`;
 const SUPA_URL = 'https://kseyndjbmkaflpoqitsj.supabase.co';
 const SUPA_KEY = 'sb_publishable_CbwajQX7DgAoK3fV6GVU5g_18CWeqMG';
@@ -288,9 +288,15 @@ async function entrar(){
   if(pintado) render(); else ir('inicio');
   if(/^#(tiempo|raif|avisos)$/.test(location.hash)){ const h=location.hash; try{ history.replaceState(null,'',location.pathname); }catch(e){} setTimeout(()=>irAviso(h),300); }
   if(/[?&]compartido=/.test(location.search)) setTimeout(procesarCompartido,300);
+  atajoInicio();
   vaciarCola().then(aplicarAlmPend).then(subirFotosPend);
   buscarVersion(); document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ buscarVersion(); vaciarCola(); } });
 }
+// Atajos del icono (mantener pulsado el icono de Olivas en el móvil): abren directamente lo que se va a apuntar
+function atajoInicio(){ const a=new URLSearchParams(location.search).get('a'); if(!a) return;
+  try{ history.replaceState(null,'',location.pathname); }catch(e){}
+  const F={jornada:()=>abrirParte(), igual:()=>igualQueAyer(false), pesada:()=>abrir('pesadas'), gasto:()=>abrir('gastos'), dictado:()=>abrirDictado(), apuntar:()=>abrirApuntar()}[a];
+  if(F) setTimeout(()=>{ if(!$('#dlg').open) F(); },200); }
 // ¿Hay una versión nueva subida a la web? El móvil a veces guarda la vieja: se avisa y se recarga con un toque
 let VER_AVISADA=false, VER_ULT=0;
 async function buscarVersion(){ if(VER_AVISADA||!navigator.onLine||!/^https?:/.test(location.protocol)||Date.now()-VER_ULT<10*60e3) return; VER_ULT=Date.now();
@@ -627,7 +633,7 @@ const S = {
   pesadas:{tit:'Pesada en la almazara', otro:1, f:()=>[
     {k:'_scan',t:'html',nuevo:1,html:'<button type="button" class="btn sec" style="width:100%;margin-bottom:10px" onclick="escanearTickets()">Escanear tickets en vez de escribir</button>'},
     {k:'kilos',l:'Kilos',t:'num',req:1,big:1,focus:1},
-    {k:'finca_id',l:'Finca',t:'chips',ops:opsFincas(false).slice(1),req:1,def:()=>APUNTAR_FINCA||ULT.p_finca||D.fincas.find(f=>f.activa)?.id||''},
+    {k:'finca_id',l:'Finca',t:'chips',ops:opsFincas(false).slice(1),req:1,def:()=>APUNTAR_FINCA||fincaRecogidaHoy()||ULT.p_finca||D.pesadas[0]?.finca_id||D.fincas.find(f=>f.activa)?.id||''},
     {k:'tipo',l:'Aceituna',t:'chips',ops:[['Vuelo','Vuelo'],['Suelo','Suelo']],def:()=>ULT.p_tipo||'Vuelo'},
     {k:'autoconsumo',l:'Para casa (aceite propio): cuenta en la cosecha, pero no se cobra',t:'bool'},
     {k:'almazara',l:'Almazara',def:()=>ULT.p_alm||almDefecto()||D.pesadas.find(p=>p.almazara)?.almazara||''},
@@ -1260,13 +1266,33 @@ function abrirParte(pre){ pre=pre||{};
     let r=await insertar('jornales',filas); let offline=r.offline; const jIds=(r.filas||[]).map(f=>f.id); let sIds=[];
     if(!r.ok){ $('#fOk').disabled=false; toast('Error: '+r.error.message); return; }
     let avisoServ=''; if(serv.length){ const r2=await insertar('servicios',serv); offline=offline||r2.offline; sIds=(r2.filas||[]).map(f=>f.id); if(!r2.ok) avisoServ='Jornales guardados, pero los kilos o las máquinas no: '+r2.error.message; }
-    let vjTxt=''; if(VJ){ recordar('viaje_on',VJ.on()); if(VJ.on()&&finca){ recordar('viaje_veh',VJ.vehs()); const {t}=await apuntarViajes(finca,fechas,VJ.vehs(),'Trabajo: '+(F.tarea.value||'')); if(t) vjTxt=` · viaje ${eur(t)}`; } }
+    let vjTxt='', vIds=[]; if(VJ){ recordar('viaje_on',VJ.on()); if(VJ.on()&&finca){ recordar('viaje_veh',VJ.vehs()); const rv=await apuntarViajes(finca,fechas,VJ.vehs(),'Trabajo: '+(F.tarea.value||'')); vIds=(rv.filas||[]).map(f=>f.id); if(rv.t) vjTxt=` · viaje ${eur(rv.t)}`; } }
     recordar('j_trab',ids); recordar('j_finca',F.finca_id.value); recordar('j_tarea',F.tarea.value); if(pre.horas==null){ recordar('j_modo',F.modo.value); recordar('j_horas',F.horas.value); }
     $('#dlg').close(); if(!offline) await Promise.all([cargar('jornales',jIds),cargar('servicios',sIds),cargar('viajes')]); pintarCampanas(); render();
-    toast(`${filas.length} ${filas.length===1?'jornada guardada':'jornadas guardadas'} · ${eur(filas.reduce((s,f)=>s+f.importe,0)+serv.reduce((s,f)=>s+f.importe,0))}${vjTxt}${offline?' en el móvil':''}`); if(avisoServ) setTimeout(()=>toast(avisoServ),2500);
+    toast(`${filas.length} ${filas.length===1?'jornada guardada':'jornadas guardadas'} · ${eur(filas.reduce((s,f)=>s+f.importe,0)+serv.reduce((s,f)=>s+f.importe,0))}${vjTxt}${offline?' en el móvil':''}`, async()=>{ for(const [k,L] of [['jornales',jIds],['servicios',sIds],['viajes',vIds]]) for(const id of L) await quitarApunte(k,id); pintarCampanas(); render(); toast('Quitado: no se ha apuntado nada'); }); if(avisoServ) setTimeout(()=>toast(avisoServ),2500);
   };
   $('#dlg').showModal(); resumen();
+  // Atajo de un toque: si no hace falta poner nada más (kilos a destajo, máquinas que traen…), se guarda sin tocar el formulario
+  if(pre.auto){ const falta=$('#pKgP').innerHTML||$('#pExt').innerHTML||G.some(g=>g.e&&!$(`#kgL_${g.id}`).classList.contains('hidden'));
+    if(falta) $('#pRes').insertAdjacentHTML('afterbegin','<span class="aviso" style="display:block;margin:0 0 6px">Falta algún dato (kilos o máquinas): rellénalo y guarda.</span>');
+    else F.requestSubmit(); }
 }
+// La finca donde se ha recogido hoy (o ayer): la pesada suele ser de ahí
+function fincaRecogidaHoy(){ for(const d of [hoy(),addDias(hoy(),-1)]){ const c={}; D.jornales.filter(j=>j.fecha===d&&j.finca_id&&esRecAce(j.tarea)).forEach(j=>c[j.finca_id]=(c[j.finca_id]||0)+1); const f=Object.entries(c).sort((x,y)=>y[1]-x[1])[0]; if(f) return f[0]; } return ''; }
+// Lo del último día con jornadas (antes de hoy): misma gente, finca y faena, para apuntar hoy igual
+function ultimoDiaJornada(){ const h=hoy(); const d=D.jornales.reduce((m,j)=>j.fecha<h&&j.fecha>m?j.fecha:m,'');
+  if(!d||difDias(d,h)>21) return null;
+  const L=D.jornales.filter(j=>j.fecha===d), act=new Set(D.trabajadores.filter(t=>t.activo).map(t=>t.id));
+  const trab=[...new Set(L.map(j=>j.trabajador_id))].filter(id=>act.has(id)); if(!trab.length) return null;
+  const masComun=k=>{ const c={}; L.forEach(j=>{ const v=j[k]||''; c[v]=(c[v]||0)+1; }); return Object.entries(c).sort((a,b)=>b[1]-a[1])[0][0]; };
+  const finca=masComun('finca_id'), tarea=masComun('tarea')||'Recogida';
+  return {fecha:d, trab, finca, tarea}; }
+function htmlIgualQueAyer(){ const h=hoy(); if(D.jornales.some(j=>j.fecha===h)) return ''; const u=ultimoDiaJornada(); if(!u) return '';
+  const nom=u.trab.map(trabNom), corto=nom.slice(0,3).join(', ')+(nom.length>3?` y ${nom.length-3} más`:'');
+  const dia=difDias(u.fecha,h)===1?'ayer':'el '+diaSemana(u.fecha);
+  return `<div class="card" style="border-left:4px solid var(--olv);padding-top:10px;padding-bottom:10px"><div style="font-size:14px;margin-bottom:8px"><b>¿Hoy igual que ${esc(dia)}?</b><br><span class="mut">${u.trab.length} ${u.trab.length===1?'persona':'personas'} · ${esc(fincaNom(u.finca||null))} · ${esc(u.tarea)}</span><br><span class="mut" style="font-size:12px">${esc(corto)}</span></div>
+    <div class="row" style="gap:8px"><button type="button" class="btn" style="flex:1" onclick="igualQueAyer(true)">✓ Apuntar igual</button><button type="button" class="btn sec" style="flex:1" onclick="igualQueAyer(false)">Cambiar algo</button></div></div>`; }
+function igualQueAyer(auto){ const u=ultimoDiaJornada(); if(!u){ abrirParte(); return; } abrirParte({fecha:hoy(), trab:u.trab, finca:u.finca, tarea:u.tarea, auto}); }
 // Siempre el mismo orden de gente: por nombre (Z2 antes que Z10)
 const porNombre=(a,b)=>trabNom(a.trabajador_id).localeCompare(trabNom(b.trabajador_id),'es',{numeric:true,sensitivity:'base'});
 const porNom=(a,b)=>String(a.nombre||'').localeCompare(String(b.nombre||''),'es',{numeric:true,sensitivity:'base'});
@@ -3629,10 +3655,11 @@ function vInicio(){
   const filas=C.fincas.map(f=>{ const r=C.R[f.id]; const g=r.directo+r.comun, i=r.ingD+r.ingC, mg=i-g;
     return `<tr class="click" onclick="VOLVER='inicio';verFinca('${f.id}')"><td>${esc(f.nombre)}<div class="mut">${f.activa?`${num(f.olivos)} olivos`:'inactiva'}</div></td><td class="n">${e0(g)}<div class="mut">${e0(r.directo)} + ${e0(r.comun)}</div></td><td class="n">${e0(i)}</td><td class="n ${mg>=0?'pos':'neg'}"><b>${e0(mg)}</b><div class="mut">${f.olivos?eur(g/f.olivos)+'/ol.':''}</div></td></tr>`; }).join('');
   return `
-  ${crono()?'':`<button class="btn sec" style="width:100%;margin-bottom:10px" onclick="empezarCrono()">⏱ Empezar la jornada (cronómetro)</button>`}
+  ${htmlIgualQueAyer()}
   <div class="quick"><button onclick="abrir('gastos')"><b>+</b>Gasto</button><button onclick="abrirParte()"><b>+</b>Jornada</button>${EN_COSECHA()?`<button onclick="abrir('pesadas')"><b>+</b>Pesada</button>`:`<button onclick="abrirAplicacion()"><b>+</b>Curación</button>`}<button onclick="escanear()"><b>+</b>Factura</button><button onclick="abrirApuntar()"><b>⋯</b>Más</button></div>
   <div class="chips scrollx" aria-label="Ir a">${[['🗺️ Fincas',"SUB.mas='fincas';ir('mas')"],['📦 Almacén',"SUB.campo='almacen';ir('campo')"],['🧑‍🌾 Técnico',"SUB.campo='tecnico';ir('campo')"],['💧 Curaciones',"SUB.campo='curar';SUB.curar='trat';ir('campo')"],['🚿 Riego',"irRiego()"],['🫒 Cosecha',"SUB.cuentas='cosecha';ir('cuentas')"],['🧾 Qué debo',"SUB.jornales='cuentas';ir('jornales')"],['📄 Facturas',"SUB.cuentas='facturas';ir('cuentas')"],['📒 Cuaderno',"abrirCuaderno()"],['☰ Todo',"SUB.mas='todo';ir('mas')"]].map(([t,fn])=>`<button type="button" class="chip" onclick="${fn}">${t}</button>`).join('')}</div>
   <div id="aemetBox"></div>
+  ${crono()?'':`<button class="btn sec sm" style="width:100%;margin-bottom:10px" onclick="empezarCrono()">⏱ Empezar la jornada (cronómetro)</button>`}
   ${debesHtml}
   ${resumenHoy()}
   ${htmlWidgets()}
@@ -3649,10 +3676,11 @@ function vInicio(){
   ${(()=>{ const l=pendientesLabores().filter(g=>g.toca); const c=D.consejos[0]; const reciente=c&&difDias(c.fecha,hoy())<=7;
     return `<div class="cols2">${l.length?`<div class="card"><h2>Qué toca<span class="sp"></span><button class="btn sec sm" onclick="SUB.campo='labores';ir('campo')">Ver todo (${l.length})</button></h2>${htmlLabores(l,3)}</div>`:''}
     <div class="card"><h2>Técnico<span class="sp"></span><button class="btn sm" onclick="pedirConsejo('¿Qué hago esta semana?')">${reciente?'Actualizar':'¿Qué hago esta semana?'}</button></h2>${reciente?htmlConsejo(c,1)+`<button class="btn sec sm" onclick="SUB.campo='tecnico';ir('campo')">Ver consejo completo</button>`:'<p class="mut">Pídele consejo: mira tus fincas, lo que llevas hecho, cómo viene el año y la previsión.</p>'}</div></div>`; })()}
-  <div class="cols2"><div class="card"><h2>Por finca</h2><div class="scroll"><table style="font-size:13px">
+  <details class="card aj" ${ULT.ini_cuentas?'open':''} ontoggle="recordar('ini_cuentas',this.open)"><summary><b>Cuentas por finca y por tipo de gasto</b></summary>
+  <div class="cols2"><div><h2>Por finca</h2><div class="scroll"><table style="font-size:13px">
     <tr><th>Finca</th><th class="n">Gastos</th><th class="n">Ingresos</th><th class="n">Margen</th></tr>${filas}
   </table></div><p class="mut">Gastos comunes (${eur(C.comunTot)}) e ingresos sin finca (${eur(C.ingC)}) se reparten por nº de olivos. En gastos: propios + parte de lo común.${C.amort.length?` Incluye ${eur(C.amort.reduce((s,a)=>s+a.importe,0))} de amortización de maquinaria.`:''}</p></div>
-  <div class="card"><h2>Gastos por categoría</h2>${cats.length?`<table>${cats.map(([k,v])=>`<tr><td style="width:40%">${esc(k)}</td><td style="min-width:70px"><div class="bar"><i style="width:${v/mx*100}%"></i></div></td><td class="n">${eur(v)}</td><td class="n mut">${num(C.totG?v/C.totG*100:0)} %</td></tr>`).join('')}</table>`:'<p class="mut">Sin gastos en esta campaña.</p>'}</div></div>`;
+  <div><h2>Gastos por categoría</h2>${cats.length?`<table>${cats.map(([k,v])=>`<tr><td style="width:40%">${esc(k)}</td><td style="min-width:70px"><div class="bar"><i style="width:${v/mx*100}%"></i></div></td><td class="n">${eur(v)}</td><td class="n mut">${num(C.totG?v/C.totG*100:0)} %</td></tr>`).join('')}</table>`:'<p class="mut">Sin gastos en esta campaña.</p>'}</div></div></details>`;
 }
 
 function chipsFiltro(clave, ops, actual){
@@ -5218,7 +5246,7 @@ async function apuntarViajes(fid, fechas, vehIds, motivo){
   const cs=await Promise.all(vehIds.map(v=>costeViaje(fid,v)));
   cs.forEach(c=>{ if(!c||(c.falta&&c.v.tipo!=='Tractor')) return; fechas.forEach(fecha=>{ if(D.viajes.some(x=>x.fecha===fecha&&x.finca_id===fid&&x.vehiculo_id===c.v.id)) return;
     filas.push({fecha, finca_id:fid, vehiculo_id:c.v.id, km:c.km, litros:c.litros??null, precio_l:c.precio??null, coste:c.coste??null, motivo, dia_perdido_id:null}); if(c.coste!=null) t+=c.coste; }); });
-  if(!filas.length) return {t:0}; const r=await insertar('viajes',filas); return r.ok?{t}:{t:0}; }
+  if(!filas.length) return {t:0,ids:[]}; const r=await insertar('viajes',filas); return r.ok?{t,ids:filas.map(f=>f.id).filter(Boolean),filas:r.filas}:{t:0,ids:[]}; }
 async function apuntarViaje(fid, fecha, vehId, motivo, dpId){
   if(!fid) return null; const c=await costeViaje(fid, vehId); if(!c) return null; if(c.falta&&c.v.tipo!=='Tractor') return null;
   if(!dpId && D.viajes.some(x=>x.fecha===fecha&&x.finca_id===fid&&x.vehiculo_id===c.v.id)) return null; // ya hay viaje ese día
