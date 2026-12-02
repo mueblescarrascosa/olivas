@@ -157,6 +157,31 @@ details.adv{margin:4px 0 10px}details.adv summary{cursor:pointer;color:var(--olv
 }
 @media (min-width:1000px) and (prefers-color-scheme:dark){ nav button.on{background:rgba(155,181,95,.16)} }
 #toast .tdes{background:none;border:0;color:#c7d98f;font:inherit;font-weight:700;margin-left:10px;padding:4px 6px;cursor:pointer}
+/* Barra de 4 botones: el + del centro, grande */
+nav button.nvAp svg{width:40px;height:40px;margin-top:-6px}
+nav button.nvAp span{font-weight:700;color:var(--olv)}
+/* «‹ Todo» arriba en cada apartado (en el móvil, en vez de la fila de pestañas) */
+.volverTodo{display:flex;align-items:center;gap:12px;margin:0 0 12px}
+.volverTodo h2{margin:0;font-size:20px;flex:1;min-width:0}
+.volverTodo .btn{flex:none}
+.apuntar.grande button{padding:16px 10px;font-size:16.5px;min-height:64px}.apuntar.grande button span{font-size:27px}
+details.otras>summary{cursor:pointer;color:var(--olv);font-weight:600;padding:10px 0;list-style:none}details.otras>summary::-webkit-details-marker{display:none}
+.lab .clab{margin-top:6px}
+/* Letra grande (por defecto; se cambia en Ajustes) */
+html.grande body{font-size:17px}
+html.grande .mut,html.grande label,html.grande .clab{font-size:15px}
+html.grande table{font-size:15.5px}html.grande th{font-size:13.5px}
+html.grande .btn{padding:11px 14px;min-height:46px}html.grande .btn.sm{padding:7px 11px;font-size:15px;min-height:38px}
+html.grande .chip{font-size:16px;padding:9px 14px;min-height:44px}html.grande .chips.mini .chip{font-size:15px;min-height:38px;padding:6px 10px}
+html.grande .card h2{font-size:18.5px}
+html.grande .kpi span{font-size:14px}html.grande .kpi b{font-size:22px}
+html.grande .tabs2 button{font-size:16px;padding:9px 15px}
+html.grande input,html.grande select,html.grande textarea{padding:10px}
+html.grande dialog h3{font-size:21px}
+html.grande nav button{font-size:13.5px;min-height:64px}
+@media (min-width:1000px){nav button.nvAp svg{width:24px;height:24px;margin:0}html.grande nav button{min-height:0;font-size:15.5px}}
+html.grande .aviso{font-size:16px}
+html.grande .apuntar.tri button{font-size:14.5px}
 #toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#222;color:#fff;padding:8px 14px;border-radius:8px;z-index:20;font-size:14px}
 </style>
 </head>
@@ -188,8 +213,11 @@ details.adv{margin:4px 0 10px}details.adv summary{cursor:pointer;color:var(--olv
 
 <script>
 // ===== Configuración =====
-const VERSION = '3.56';
-const VERSION_FECHA = '28 nov 2026';
+// Letra grande salvo que se haya elegido la normal en Ajustes (se guarda en este móvil)
+try{ document.documentElement.classList.toggle('grande', localStorage.getItem('olv_letra')!=='normal'); }catch(e){ document.documentElement.classList.add('grande'); }
+function ponerLetra(k,el){ try{ localStorage.setItem('olv_letra',k); }catch(e){} document.documentElement.classList.toggle('grande',k!=='normal'); el.parentNode.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===el)); }
+const VERSION = '3.60';
+const VERSION_FECHA = '2 dic 2026';
 const CREDITOS = `Olivas v${VERSION} (${VERSION_FECHA}) · © 2026 Alfonso Carrascosa Martínez · Hecha con Claude (Anthropic)`;
 const SUPA_URL = 'https://kseyndjbmkaflpoqitsj.supabase.co';
 const SUPA_KEY = 'sb_publishable_CbwajQX7DgAoK3fV6GVU5g_18CWeqMG';
@@ -381,7 +409,7 @@ async function vaciarCola(){
   } finally { subiendo=false; }
   if(subidos||fallos){ await cargarTodo(); await aplicarAlmPend(); render(); }
   subirFotosPend();
-  if(fallos) toast(`${subidos?`${subidos} subidos · `:''}${fallos} NO se ${fallos===1?'pudo':'pudieron'} subir (${motivoError(ultErr)}). Míralos en Más → Ajustes → Copia de seguridad.`);
+  if(fallos) toast(`${subidos?`${subidos} subidos · `:''}${fallos} NO se ${fallos===1?'pudo':'pudieron'} subir (${motivoError(ultErr)}). Míralos en Todo → Ajustes → Copia de seguridad.`);
   else if(subidos) toast(`${subidos} ${subidos===1?'apunte subido':'apuntes subidos'}`);
 }
 window.addEventListener('online', ()=>vaciarCola().then(aplicarAlmPend).then(subirFotosPend)); setInterval(vaciarCola, 60000);
@@ -866,7 +894,9 @@ async function guardar(k, reg, otro=false){
   if(k==='tareas' && obj.hecha && !reg?.hecha && obj.repetir_dias>0) await repetirTarea({...reg,...obj});
   const tareaJornal = k==='tareas' && obj.hecha && !reg?.hecha ? {...reg,...obj} : null;
   $('#dlg').close(); if(!offline) await cargar(k, reg?[reg.id]:(serie>1?null:(nuevo?[nuevo.id]:null))); if(['gastos','ingresos','jornales','servicios'].includes(k)) pintarCampanas(); render();
-  toast((k==='gastos'&&!reg ? `Gasto de ${eur(obj.importe)} guardado` : serie>1 ? `${serie} guardadas: ${obj.nombre} 1 a ${serie}` : 'Guardado') + vjTxt + (offline?' en el móvil (se subirá al tener cobertura)':''));
+  // lo nuevo y sencillo se puede deshacer con un toque (por si se ha apuntado sin querer o mal)
+  const desh=!reg&&nuevo&&serie===1&&['gastos','ingresos','pesadas','notas','riegos','riego_pagos','reuniones'].includes(k)?async()=>{ await quitarApunte(k,nuevo.id); if(['gastos','ingresos'].includes(k)) pintarCampanas(); render(); toast('Quitado: no se ha apuntado nada'); }:null;
+  toast((k==='gastos'&&!reg ? `Gasto de ${eur(obj.importe)} guardado` : k==='pesadas'&&!reg ? `Pesada de ${num(obj.kilos)} kg guardada` : serie>1 ? `${serie} guardadas: ${obj.nombre} 1 a ${serie}` : 'Guardado') + vjTxt + (offline?' en el móvil (se subirá al tener cobertura)':''), desh);
   if(otro) abrir(k);
   if(tareaJornal) setTimeout(()=>jornalDeTarea(tareaJornal),400);
 }
@@ -2052,7 +2082,7 @@ function htmlLabores(lista, max, soloHecho){
       <div class="row" style="flex-wrap:nowrap;align-items:flex-start"><b style="flex:1">${esc(L.nombre)}</b>${plazo}</div>
       ${g.txt?`<div class="mut">${esc(g.txt)}</div>`:''}${L.info?`<div class="mut">${esc(L.info)}</div>`:''}
       <div class="mut" data-mejor="${L.id}" data-fincas="${fs.map(f=>f?f.id:'').join(',')}"></div>
-      ${g.toca?`<div class="chips mini" style="margin:6px 0">${fs.length>1?`<button type="button" class="chip" style="font-weight:600" onclick="marcarLabor('${L.id}',[${ids}])">✓ Todas</button>`:''}${fs.map(f=>`<button type="button" class="chip" title="Marcar como hecho" onclick="marcarLabor('${L.id}',[${f?`'${f.id}'`:'null'}])">✓ ${f&&!soloHecho?esc(f.nombre):'Hecho'}</button>`).join('')}</div>
+      ${g.toca?`<span class="clab">¿Ya está hecho? Toca dónde:</span><div class="chips mini" style="margin:4px 0 6px">${fs.length>1?`<button type="button" class="chip" style="font-weight:600" onclick="marcarLabor('${L.id}',[${ids}])">En todas</button>`:''}${fs.map(f=>`<button type="button" class="chip" title="Marcar como hecho" onclick="marcarLabor('${L.id}',[${f?`'${f.id}'`:'null'}])">${f&&!soloHecho?esc(f.nombre):'Hecho'}</button>`).join('')}</div>
       <div class="row" style="gap:6px"><button class="btn sec sm" onclick="marcarLabor('${L.id}',[${ids}],'pospuesta','${addDias(hoy(),7)}')" title="Que no salga en una semana">Ahora no</button><button class="btn sec sm" onclick="decidirLabor('${L.id}',[${ids}])" title="Elige las fincas y di por qué">No hace falta…</button><button class="btn sec sm" onclick="tareaDeLabor('${L.id}',${fs.length===1&&fs[0]?`'${fs[0].id}'`:'null'})" title="Apuntar como tarea">📌 Tarea</button></div>`:`<div class="mut">${fs.map(f=>f?esc(f.nombre):'').filter(Boolean).join(', ')}</div>`}
     </div>`; }).join('');
 }
@@ -2081,7 +2111,7 @@ function vLabores(){
   ${pronto.length?`<div class="card"><h2>Próximamente</h2>${htmlLabores(pronto)}</div>`:''}
   ${(()=>{ const de=apartadas(); return de.length?`<div class="card"><h2>Lo que has dejado de lado</h2><p class="mut">No sale en el calendario hasta la fecha que pone. «Deshacer» y vuelve a salir.</p><table>${de.map(x=>{ const L=laboresActivas().find(y=>y.id===x.labor)||{nombre:x.labor}; return `<tr><td>${esc(L.nombre)}<div class="mut">${esc(fincaNom(x.finca_id))} · ${x.estado==='parada'?'parada':x.estado==='pospuesta'?'ahora no':'no hace falta'} hasta el ${fFecha(x.hasta)}${x.notas?' · '+esc(x.notas):''}</div></td><td class="n"><button class="btn sec sm" onclick="deshacerLabor('${x.id}')">Deshacer</button></td></tr>`; }).join('')}</table></div>`:''; })()}
   ${hechas.length?`<div class="card"><h2>Últimas labores marcadas</h2><table>${hechas.map(x=>{ const L=laboresActivas().find(y=>y.id===x.labor)||{nombre:x.labor}; return `<tr><td>${esc(L.nombre)}<div class="mut">${esc(fincaNom(x.finca_id))}${x.notas?' · '+esc(x.notas):''}</div></td><td class="n">${fFecha(x.fecha)}<div><button class="btn sec sm" onclick="deshacerLabor('${x.id}')">Deshacer</button></div></td></tr>`; }).join('')}</table></div>`:''}
-  <p class="mut">Las labores se activan, desactivan o añaden en Más → Ajustes. Cada finca es distinta: si algo no hace falta en una, «No hace falta…», elige la finca y di por qué.</p>`;
+  <p class="mut">Las labores se activan, desactivan o añaden en Todo → Ajustes. Cada finca es distinta: si algo no hace falta en una, «No hace falta…», elige la finca y di por qué.</p>`;
 }
 
 // ===== Técnico en el bolsillo =====
@@ -2638,7 +2668,7 @@ function postCalc(){
     let h='';
     if(!cuba) h='Pon los litros de la cuba.';
     else if(!dos) h='Pon la dosis que dice la etiqueta.';
-    else if(!pc) h=/ha$/.test(uni)?(olha?'Pon cuántos olivos haces con una cuba.':`Pon en ${esc(f?.nombre||'la finca')} sus olivos y hectáreas (Más → Fincas).`):'Pon la dosis y la cuba.';
+    else if(!pc) h=/ha$/.test(uni)?(olha?'Pon cuántos olivos haces con una cuba.':`Pon en ${esc(f?.nombre||'la finca')} sus olivos y hectáreas (Todo → Fincas).`):'Pon la dosis y la cuba.';
     else { h=`🧪 Echa <b style="font-size:20px">${fCant(pc)}</b> en cada cuba de ${num(cuba)} l`;
       if(nCubas) h+=`<br>${esc(f.nombre)}: ${num(f.olivos)} olivos → <b>${num(nCubas,1)} cubas</b> · <b>${fCant({n:pc.n*nCubas,u:pc.u})}</b> de producto en total`;
       if(olc) h+=`<br><span class="mut">Caldo: ${num(cuba/olc,1)} l por olivo${lha?` · ${num(lha)} l/ha${herb?' tratada':''}`:''}${haCuba?` · una cuba da para ${num(haCuba,2)} ha${herb?` tratadas (dejando ${num(franjaM(),2)} m sin tratar en el centro de la calle)`:''}`:''}</span>`; }
@@ -2663,14 +2693,19 @@ function postCalc(){
 // ===== Día a día: apuntar, ficha de finca, buscador, cosecha, notas =====
 const EN_COSECHA=()=>[10,11,12,1,2,3].includes(new Date().getMonth()+1);
 const APUNTAR=[
-  ['Gasto','💶',"abrir('gastos')"],['Jornada','👷',"abrirParte()"],['Pesada','⚖️',"abrir('pesadas')"],['Curación','💧',"abrirAplicacion()"],
-  ['Factura','📄',"escanear()"],['Nota de campo','📝',"abrir('notas')"],['Tarea','✅',"abrir('tareas')"],['Cobro','💰',"abrir('ingresos')"],['Escanear liquidación','🧾',"escanearLiq()"],['Escanear tickets','🎫',"escanearTickets()"],['Consejo de la coop.','📋',"escanearRec()"],['Índice de madurez','🫒',"abrirMadurez()"],['Análisis de rendim.','🧪',"abrirRendimiento()"],['Aforo de cosecha','⚖️',"abrirAforo()"],
-  ['Reunión o cita','📅',"abrir('reuniones')"],['Arreglo de máquina','🔧',"abrirMant()"],['Día perdido','🌧️',"abrir('dias_perdidos')"],['Riego hecho','💦',"abrir('riegos')",'mas:riego'],['Recibo de riego','🚿',"abrir('riego_pagos')",'mas:riego'],['Producto al almacén','📦',"abrir('almacen')",'campo:almacen'],
+  ['Jornada','👷',"abrirParte()"],['Pesada','⚖️',"abrir('pesadas')"],['Gasto','💶',"abrir('gastos')"],['Foto de factura','📄',"escanear()"],['Curación','💧',"abrirAplicacion()"],['Producto al almacén','📦',"abrir('almacen')",'campo:almacen'],
+  ['Cronómetro de la jornada','⏱',"empezarCrono()"],['Nota de campo','📝',"abrir('notas')"],['Tarea','✅',"abrir('tareas')"],['Cobro','💰',"abrir('ingresos')"],['Escanear liquidación','🧾',"escanearLiq()"],['Escanear tickets','🎫',"escanearTickets()"],['Consejo de la coop.','📋',"escanearRec()"],['Índice de madurez','🫒',"abrirMadurez()"],['Análisis de rendim.','🧪',"abrirRendimiento()"],['Aforo de cosecha','⚖️',"abrirAforo()"],
+  ['Reunión o cita','📅',"abrir('reuniones')"],['Arreglo de máquina','🔧',"abrirMant()"],['Día perdido','🌧️',"abrir('dias_perdidos')"],['Riego hecho','💦',"abrir('riegos')",'mas:riego'],['Recibo de riego','🚿',"abrir('riego_pagos')",'mas:riego'],
 ];
+const APUNTAR_PRIN=6; // los 6 primeros, en grande
 function abrirApuntar(fid){
   $('#frm').oninput=null; $('#frm').onchange=null; $('#frm').onsubmit=e=>e.preventDefault();
   APUNTAR_FINCA=fid||null;
-  $('#frm').innerHTML=`<h3>¿Qué quieres apuntar?</h3><button type="button" class="btn" style="width:100%;margin-bottom:10px;padding:12px" onclick="abrirDictado()">🎤 Dímelo y lo apunto</button><div class="apuntar tri">${APUNTAR.filter(a=>!a[3]||visto(a[3])).map(([t,ic,fn])=>`<button type="button" onclick="$('#dlg').close();${fn}"><span>${ic}</span>${t}</button>`).join('')}</div>
+  const L=APUNTAR.filter(a=>!a[3]||visto(a[3])).filter(a=>a[2]!=='empezarCrono()'||!crono()), b=([t,ic,fn])=>`<button type="button" onclick="$('#dlg').close();${fn}"><span>${ic}</span>${t}</button>`;
+  const u=D.jornales.some(j=>j.fecha===hoy())?null:ultimoDiaJornada();
+  $('#frm').innerHTML=`<h3>¿Qué quieres apuntar?</h3>${u?`<button type="button" class="btn" style="width:100%;margin-bottom:8px;padding:12px" onclick="$('#dlg').close();igualQueAyer(false)">👷 Hoy igual que ${difDias(u.fecha,hoy())===1?'ayer':'el '+diaSemana(u.fecha)} (${u.trab.length} ${u.trab.length===1?'persona':'personas'})</button>`:''}<button type="button" class="btn ${u?'sec':''}" style="width:100%;margin-bottom:10px;padding:12px" onclick="abrirDictado()">🎤 Dímelo y lo apunto</button>
+    <div class="apuntar grande">${L.slice(0,APUNTAR_PRIN).map(b).join('')}</div>
+    <details class="otras" ${ULT.ap_otras?'open':''} ontoggle="recordar('ap_otras',this.open)"><summary>▸ Otras cosas (${L.length-APUNTAR_PRIN})</summary><div class="apuntar tri">${L.slice(APUNTAR_PRIN).map(b).join('')}</div></details>
     <div class="row acciones" style="justify-content:flex-end"><button type="button" class="btn sec" onclick="$('#dlg').close()">Cerrar</button></div>`;
   $('#dlg').showModal();
 }
@@ -3120,23 +3155,23 @@ function htmlDAT(o){
 // --- Ayuda: dónde está cada cosa
 const MAPA=[
   ['Apuntar cualquier cosa','El botón + de abajo a la derecha, o «Apuntar…» en Inicio',"abrirApuntar()"],
-  ['Avisos en el móvil (heladas, AEMET, plagas, lo de cada mañana)','Más → Ajustes → Avisos en el móvil',"SUB.mas='ajustes';ir('mas')"],
+  ['Avisos en el móvil (heladas, AEMET, plagas, lo de cada mañana)','Todo → Ajustes → Avisos en el móvil',"SUB.mas='ajustes';ir('mas')"],
   ['Apuntar hablando («hoy Pepe y Juan, recogida en el Arroyo»)','El botón + → «Dímelo y lo apunto»',"abrirDictado()"],
   ['Cuánto regar en cada riego y el agua del año','Ficha de una finca con riego, o Tiempo',"irRiego()"],
-  ['Cuándo da el agua cada comunidad (meses, días, horas, tope)','Más → Riego → toca la comunidad',"SUB.mas='riego';ir('mas')"],
+  ['Cuándo da el agua cada comunidad (meses, días, horas, tope)','Todo → Riego → toca la comunidad',"SUB.mas='riego';ir('mas')"],
   ['Apuntar un riego','«He regado hoy» en la ficha de la finca, o el botón + → Riego hecho',"abrir('riegos')"],
   ['Trampas de mosca: capturas, picada y umbral','Campo → Muestras → Mosca',"abrirTrampa()"],
   ['Mapa de la finca con los recintos del SIGPAC','Ficha de la finca → Parcelas SIGPAC → Mapa',"irMapa()"],
   ['¿Cooperativa o puesto? Campaña a campaña','Cuentas → Precios, en «¿Cooperativa o puesto de compra?»',"SUB.cuentas='precios';ir('cuentas')"],
   ['Boletín de plagas de la semana (RAIF)','Inicio, la tarjeta «Plagas esta semana»',"ir('inicio')"],
-  ['Cuentas en la recogida (la barra lleva Cosecha)','Más → Cuentas, arriba del todo. Se cambia en Más → Ajustes → Barra de abajo',"SUB.mas='ajustes';ir('mas')"],
+  ['Cuentas en la recogida (la barra lleva Cosecha)','Todo → Cuentas, arriba del todo. Se cambia en Todo → Ajustes → Barra de abajo',"SUB.mas='ajustes';ir('mas')"],
   ['Buscar algo (un producto, un proveedor, una nota…)','La lupa de arriba',"abrirBuscar()"],
-  ['Todo sobre una finca','Más → Todo → Tus fincas, o Más → Fincas',"SUB.mas='todo';ir('mas')"],
+  ['Todo sobre una finca','Todo → Tus fincas, o Todo → Fincas',"SUB.mas='todo';ir('mas')"],
   ['Qué toca hacer y cuándo','Campo → Qué toca',"SUB.campo='labores';ir('campo')"],
   ['Preguntar al técnico','Campo → Técnico',"SUB.campo='tecnico';ir('campo')"],
   ['Fincas arrendadas y la renta que pago','Ficha de la finca → «La llevo arrendada»; se paga en Cuentas → Papeles y plazos',"SUB.cuentas='papeles';ir('cuentas')"],
   ['Reuniones y citas (riego, cooperativa, charlas…)','Campo → Agenda, o el botón +',"SUB.campo='reun';ir('campo')"],
-  ['Todo lo de la app en un menú','Más → Todo (o «☰ Todo» en Inicio)',"SUB.mas='todo';ir('mas')"],
+  ['Todo lo de la app en un menú','Todo (o «☰ Todo» en Inicio)',"SUB.mas='todo';ir('mas')"],
   ['Almacén de productos y envases vacíos (SIGFITO)','Campo → Almacén',"SUB.campo='almacen';ir('campo')"],
   ['Unir dos productos repetidos','Campo → Almacén → toca el producto, al final',"SUB.campo='almacen';ir('campo')"],
   ['Qué es cada producto (identificarlo buscando en internet)','Campo → Almacén → toca el producto → ¿Qué es? → Identificar',"SUB.campo='almacen';ir('campo')"],
@@ -3153,32 +3188,32 @@ const MAPA=[
   ['Compartir un PDF o una foto desde WhatsApp','En WhatsApp: Compartir → Olivas (Android, con la app instalada)',"SUB.mas='ayuda';ir('mas')"],
   ['Precios distintos por faena (por hora, jornal o a destajo por kilo)','Ficha de la persona o empresa → «Precios por faena»',"SUB.jornales='trab';ir('jornales')"],
   ['Dosis que te dijeron en la cooperativa («4 l en la cuba de 2.000») y la de la etiqueta','Campo → Almacén → toca el producto → Editar datos',"SUB.campo='almacen';ir('campo')"],
-  ['Fotos y nº de serie de las máquinas (robo, seguro)','Más → Máquinas → toca la máquina; la ficha, arriba',"SUB.mas='maq';ir('mas')"],
-  ['Mantenimiento de máquinas (engrase, aceite, filtros…)','Más → Máquinas → 🔧, o el botón +',"abrirMant()"],
-  ['Cubas que gastas en cada finca','Más → Fincas → toca la finca → ✏️ Editar datos',"SUB.mas='fincas';ir('mas')"],
-  ['Abonar al suelo con lluvia (meses de abonar)','Te avisa en Inicio; los meses en Más → Ajustes',"SUB.mas='ajustes';ir('mas')"],
+  ['Fotos y nº de serie de las máquinas (robo, seguro)','Todo → Máquinas → toca la máquina; la ficha, arriba',"SUB.mas='maq';ir('mas')"],
+  ['Mantenimiento de máquinas (engrase, aceite, filtros…)','Todo → Máquinas → 🔧, o el botón +',"abrirMant()"],
+  ['Cubas que gastas en cada finca','Todo → Fincas → toca la finca → ✏️ Editar datos',"SUB.mas='fincas';ir('mas')"],
+  ['Abonar al suelo con lluvia (meses de abonar)','Te avisa en Inicio; los meses en Todo → Ajustes',"SUB.mas='ajustes';ir('mas')"],
   ['Plazos (PAC, seguro, renta…), devolución del gasóleo y resumen para la renta','Cuentas → Papeles y plazos',"SUB.cuentas='papeles';ir('cuentas')"],
   ['Coste por kilo de cada partida, año a año','Cuentas → Cosecha, al final',"SUB.cuentas='cosecha';ir('cuentas')"],
   ['Comparar campañas por finca','Cuentas → Cosecha, al final',"SUB.cuentas='cosecha';ir('cuentas')"],
-  ['Seguridad Social: jornadas del mes y su coste (apuntarlo como gasto)','Jornales → Gente y empresas → «Jornadas por mes (Seguridad Social)»',"abrirJornadasSS()"],
-  ['Apuntar la jornada de la cuadrilla','Jornales → «+ Apuntar jornada», o el botón +',"abrirParte()"],
-  ['Cambiar horas o dinero de un día, quitar o añadir gente','Jornales → Libreta → toca la faena del día (la barra verde)',"SUB.jornales='libreta';ir('jornales')"],
-  ['Pagar a un trabajador o a una empresa (todo o hasta un día)','Jornales → Qué debo → Pagar, o en su ficha',"SUB.jornales='cuentas';ir('jornales')"],
-  ['Apuntar lo que has pagado a uno o a varios (sus días quedan pagados)','Jornales → «💶 Pagos», o Qué debo',"abrirAdelanto()"],
+  ['Seguridad Social: jornadas del mes y su coste (apuntarlo como gasto)','Gente → Gente y empresas → «Jornadas por mes (Seguridad Social)»',"abrirJornadasSS()"],
+  ['Apuntar la jornada de la cuadrilla','Gente → «+ Apuntar jornada», o el botón +',"abrirParte()"],
+  ['Cambiar horas o dinero de un día, quitar o añadir gente','Gente → Libreta → toca la faena del día (la barra verde)',"SUB.jornales='libreta';ir('jornales')"],
+  ['Pagar a un trabajador o a una empresa (todo o hasta un día)','Gente → Qué debo → Pagar, o en su ficha',"SUB.jornales='cuentas';ir('jornales')"],
+  ['Apuntar lo que has pagado a uno o a varios (sus días quedan pagados)','Gente → «💶 Pagos», o Qué debo',"abrirAdelanto()"],
   ['Ficha de una persona, empresa o máquina (lo que se le debe, pagos, días, mantenimiento…)','Tócala en cualquier lista: sale siempre la misma ficha',"SUB.jornales='trab';ir('jornales')"],
-  ['Mandar la cuenta por WhatsApp','Jornales → Qué debo → 📤 Cuenta',"SUB.jornales='cuentas';ir('jornales')"],
-  ['Día perdido (lluvia, avería…)','Jornales → Libreta, abajo del todo',"abrir('dias_perdidos')"],
-  ['Carnés de fitosanitarios','Jornales → Gente y empresas, al final',"SUB.jornales='trab';ir('jornales')"],
-  ['Copia de seguridad','Más → Ajustes, al final',"abrirCopia()"],
-  ['Apuntes hechos sin cobertura que no se pudieron subir','Más → Ajustes → Copia de seguridad',"abrirCopia()"],
+  ['Mandar la cuenta por WhatsApp','Gente → Qué debo → 📤 Cuenta',"SUB.jornales='cuentas';ir('jornales')"],
+  ['Día perdido (lluvia, avería…)','Gente → Libreta, abajo del todo',"abrir('dias_perdidos')"],
+  ['Carnés de fitosanitarios','Gente → Gente y empresas, al final',"SUB.jornales='trab';ir('jornales')"],
+  ['Copia de seguridad','Todo → Ajustes, al final',"abrirCopia()"],
+  ['Apuntes hechos sin cobertura que no se pudieron subir','Todo → Ajustes → Copia de seguridad',"abrirCopia()"],
   ['ITV, seguros, inspección del atomizador y carnés: cuándo vence cada uno','Cuentas → Papeles y plazos → Vencimientos',"SUB.cuentas='papeles';ir('cuentas')"],
-  ['Horas del cuentahoras de una máquina','Más → Máquinas → toca la máquina → ⏱',"SUB.mas='maq';ir('mas')"],
-  ['Ocultar secciones que no uso','Más → Ajustes → Secciones que uso',"SUB.mas='ajustes';ir('mas')"],
+  ['Horas del cuentahoras de una máquina','Todo → Máquinas → toca la máquina → ⏱',"SUB.mas='maq';ir('mas')"],
+  ['Ocultar secciones que no uso','Todo → Ajustes → Secciones que uso',"SUB.mas='ajustes';ir('mas')"],
   ['Cooperativa o puesto de compra: cuánto te pagarían hoy','Cuentas → Precios, arriba',"SUB.cuentas='precios';ir('cuentas')"],
   ['Escanear una liquidación, anticipo o ticket de la almazara','Cuentas → Cobros, o el botón +',"escanearLiq()"],
   ['Escanear tickets de entrega (pesadas)','Cuentas → Cosecha, o el botón +',"escanearTickets()"],
   ['Mis almazaras (puntos de entrega guardados)','Cuentas → Cosecha → «Mis almazaras»',"editarAlmazaras()"],
-  ['Lo que cuesta ir a las fincas (km, consumo, gasoil)','Más → Ajustes → Viajes a las fincas',"SUB.mas='ajustes';ir('mas')"],
+  ['Lo que cuesta ir a las fincas (km, consumo, gasoil)','Todo → Ajustes → Viajes a las fincas',"SUB.mas='ajustes';ir('mas')"],
   ['Cronómetro de la jornada (con almuerzo)','Inicio → «Empezar la jornada»',"ir('inicio')"],
   ['Cuándo empezar a recoger: madurez y análisis de rendimiento','Campo → Muestras',"SUB.campo='muestras';ir('campo')"],
   ['Cosecha esperada (aforo)','Campo → Muestras → Aforo',"abrirAforo()"],
@@ -3198,9 +3233,9 @@ const MAPA=[
   ['Precios de productos','Cuentas → Precios',"SUB.cuentas='precios';ir('cuentas')"],
   ['Jornadas y lo que debo a cada uno','Jornales',"SUB.jornales='cuentas';ir('jornales')"],
   ['Si se puede trabajar o curar','Tiempo',"ir('tiempo')"],
-  ['Riego, comunidades y recibos','Más → Riego',"SUB.mas='riego';ir('mas')"],
-  ['Vehículos (ITV y seguro), equipos de curar, herramientas y aperos','Más → Máquinas',"SUB.mas='maq';ir('mas')"],
-  ['Categorías, labores, avisos y copia de seguridad','Más → Ajustes',"SUB.mas='ajustes';ir('mas')"],
+  ['Riego, comunidades y recibos','Todo → Riego',"SUB.mas='riego';ir('mas')"],
+  ['Vehículos (ITV y seguro), equipos de curar, herramientas y aperos','Todo → Máquinas',"SUB.mas='maq';ir('mas')"],
+  ['Categorías, labores, avisos y copia de seguridad','Todo → Ajustes',"SUB.mas='ajustes';ir('mas')"],
 ];
 // ===== Cuaderno de explotación (modelo de la Junta de Andalucía, v8) =====
 const esAbono=(t)=>t.clase==='abono' || (!t.clase && /abono|amino|foliar|nitrato|urea|potas|boro|fertil/i.test(`${t.producto} ${t.motivo||''}`));
@@ -3347,7 +3382,7 @@ function abrirDatosCuaderno(){
   $('#frm').innerHTML=`<h3>Datos para el cuaderno</h3>
     <b>Titular</b><div class="grid2">${i('t','nombre','Nombre y apellidos',T.nombre)}${i('t','nif','NIF',T.nif)}${i('t','sexo','Sexo (H/M), para el DAT',T.sexo)}${i('t','rea','Nº Registro Explotaciones (REA)',T.rea)}${i('t','rea_aut','Nº Registro autonómico',T.rea_aut)}${i('t','direccion','Dirección',T.direccion)}${i('t','localidad','Localidad',T.localidad)}${i('t','cp','C. Postal',T.cp)}${i('t','provincia','Provincia',T.provincia||'Jaén')}${i('t','telefono','Teléfono',T.telefono)}${i('t','email','e-mail',T.email)}</div>
     <b>Si tratas tú: tu carné</b><div class="grid2">${i('t','ropo','Nº ROPO / carné',T.ropo)}${i('t','tipo_carne','Nivel (Básico, Cualificado…)',T.tipo_carne)}<label>Caduca el<input type="date" data-g="t" data-k="carne_caduca" id="tCad" value="${esc(T.carne_caduca||'')}"></label></div>
-    <p class="mut">El carné de los demás aplicadores se pone en cada trabajador o empresa (Jornales → Gente y empresas). El ROMA y la inspección del atomizador, en Más → Máquinas.</p>
+    <p class="mut">El carné de los demás aplicadores se pone en cada trabajador o empresa (Gente → Gente y empresas). El ROMA y la inspección del atomizador, en Todo → Máquinas.</p>
     <b>Asesor GIP</b><div class="grid2">${i('a','nombre','Nombre o razón social',A.nombre)}${i('a','nif','NIF',A.nif)}${i('a','num','Nº de identificación / ROPO',A.num)}${i('a','codigo','Código del sistema de asesoramiento',A.codigo)}</div>
     <b>Almazaras a las que entregas</b><p class="mut">${misAlm().length?misAlm().map(a=>esc(a.nombre)+(a.cif?' ('+esc(a.cif)+')':' <span class="neg">sin CIF</span>')).join(' · '):'Ninguna todavía.'} <a href="#" onclick="event.preventDefault();editarAlmazaras()">Editar en «Mis almazaras»</a></p>
     <div class="row acciones" style="justify-content:flex-end"><button type="button" class="btn sec" id="fCancel">Cancelar</button><button class="btn" id="fOk">Guardar</button></div>`;
@@ -3483,12 +3518,12 @@ function vCosechaSola(){ return vCosechaTodo()+'<p class="mut" style="text-align
 
 // ===== Vistas =====
 // Rutas escritas en los textos («Cuentas → Cosecha») se vuelven enlaces que llevan allí
-const RUTA_V={Inicio:'inicio',Cuentas:'cuentas',Jornales:'jornales',Campo:'campo',Tiempo:'tiempo','Más':'mas'};
+const RUTA_V={Inicio:'inicio',Cuentas:'cuentas',Jornales:'jornales',Gente:'jornales',Campo:'campo',Tiempo:'tiempo','Más':'mas',Todo:'mas'};
 const RUTA_S={cuentas:{Gastos:'gastos',Cobros:'ingresos',Cosecha:'cosecha','Papeles y plazos':'papeles',Facturas:'facturas',Precios:'precios'},
   campo:{'Qué toca':'labores',Agenda:'tareas',Curar:'curar',Muestras:'muestras','Técnico':'tecnico',Notas:'notas',Curaciones:'trat','Calcular dosis':'calc',Dosis:'calc','Almacén':'almacen'},
   jornales:{Libreta:'libreta','Qué debo':'cuentas','Gente y empresas':'trab'},
   mas:{Todo:'todo',Fincas:'fincas',Riego:'riego','Máquinas':'maq',Ajustes:'ajustes','¿Dónde está?':'ayuda'}};
-const RUTA_RE=/(Inicio|Cuentas|Jornales|Campo|Tiempo|Más)((?: → (?:Papeles y plazos|Gente y empresas|Calcular dosis|Qué toca|Qué debo|¿Dónde está\?|[A-ZÁÉÍÓÚ][a-záéíóúñ]+))+)/g;
+const RUTA_RE=/(Inicio|Cuentas|Jornales|Gente|Campo|Tiempo|Más|Todo)((?: → (?:Papeles y plazos|Gente y empresas|Calcular dosis|Qué toca|Qué debo|¿Dónde está\?|[A-ZÁÉÍÓÚ][a-záéíóúñ]+))+)/g;
 function irRuta(t){ const p=t.split(' → '), v=RUTA_V[p[0]]; if(!v) return; let sub=null;
   p.slice(1).forEach(x=>{ const k=RUTA_S[v]?.[x]; if(k) sub=k; });
   if($('#dlg').open) $('#dlg').close(); if(sub){ if(v==='campo'&&['trat','calc'].includes(sub)){ SUB.campo='curar'; SUB.curar=sub; } else SUB[v]=sub; } ir(v); }
@@ -3499,10 +3534,16 @@ function enlazarRutas(root){ if(!root||(VIEW==='mas'&&SUB.mas==='ayuda'&&root.id
     while((m=RUTA_RE.exec(t))){ if(!RUTA_S[RUTA_V[m[1]]]?.[m[2].split(' → ')[1]]&&m[1]!=='Inicio') continue; const r=m[0]; f.append(t.slice(i,m.index)); const a=document.createElement('span'); a.className='lnk'; a.textContent=r; a.setAttribute('role','link'); a.onclick=e=>{ e.stopPropagation(); e.preventDefault(); irRuta(r); }; f.append(a); i=m.index+m[0].length; }
     if(i){ f.append(t.slice(i)); n.replaceWith(f); } }); }
 let ENL_PEND=false; document.addEventListener('DOMContentLoaded',()=>{ const fr=document.getElementById('frm'); if(fr) new MutationObserver(()=>{ if(ENL_PEND) return; ENL_PEND=true; queueMicrotask(()=>{ ENL_PEND=false; enlazarRutas(fr); }); }).observe(fr,{childList:true,subtree:true}); });
+// En el móvil cada apartado se abre desde «Todo»: arriba sale «‹ Todo» y su nombre, en vez de una fila de pestañas
+const TIT_VISTA={tiempo:'Tiempo',cosecha:'Cosecha'};
+function ponerVolverTodo(){ const vw=$('#view'); if(ES_PC()||!['cuentas','campo','tiempo','cosecha','mas'].includes(VIEW)) return; if(VIEW==='mas'&&(SUB.mas||'todo')==='todo') return;
+  const tb=vw.querySelector(':scope > .tabs2'); const tit=tb?.querySelector('button.on')?.textContent||TIT_VISTA[VIEW]||''; if(tb) tb.remove();
+  vw.insertAdjacentHTML('afterbegin',`<div class="volverTodo"><button type="button" class="btn sec" onclick="SUB.mas='todo';ir('mas')" aria-label="Volver a Todo">‹ Todo</button><h2>${esc(tit)}</h2></div>`); }
+addEventListener('resize',()=>{ clearTimeout(ponerVolverTodo._t); ponerVolverTodo._t=setTimeout(()=>{ const pc=ES_PC(); if(pc!==ponerVolverTodo._pc){ ponerVolverTodo._pc=pc; if(VIEW&&!$('#app').classList.contains('hidden')) render(); } },200); });
 function ir(v){ if(v==='cosecha'&&!enTemporada()){ SUB.cuentas='cosecha'; v='cuentas'; }
   APUNTAR_FINCA = v==='ficha'&&(SUB.fk||'fincas')==='fincas' ? SUB.ficha : null; if(v!==VIEW) VIEW_ANT=VIEW; VIEW=v; render(); scrollTo(0,0); if(v!=='inicio') ponerGuardia(); }
 // ===== Barra de abajo =====
-// En la recogida lleva Cosecha a mano y Cuentas pasa a Más (en el ordenador se ven las dos). Se puede fijar en Más → Ajustes.
+// En la recogida lleva Cosecha a mano y Cuentas pasa a Más (en el ordenador se ven las dos). Se puede fijar en Todo → Ajustes.
 var VIEW_ANT=null, NAV_SIG='';
 const NAV_ICO={
   inicio:'<path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.8V20h4.2v-5.6h3.6V20H18V9.8"/>',
@@ -3511,21 +3552,24 @@ const NAV_ICO={
   cosecha:'<ellipse cx="9.8" cy="14.6" rx="4.7" ry="6.2" transform="rotate(-30 9.8 14.6)"/><path d="M12.9 8.9 14.7 6.5"/><path d="M14.7 6.5c.9-2.1 2.9-3.5 6-3.5-.4 3.1-2.6 4.8-6 3.5z"/>',
   tiempo:'<path d="M9.4 3v1.5M4.2 5.2l1.1 1.1M2.5 10.3H4"/><path d="M6.3 11.6a3.6 3.6 0 0 1 6.4-3.4"/><path d="M8.2 19.5h8.6a3.5 3.5 0 0 0 .2-7 4.9 4.9 0 0 0-9.4 1.5 2.8 2.8 0 0 0 .6 5.5z"/>',
   campo:'<path d="M12 20.5v-9.2"/><path d="M12 11.6C12 7.5 9.4 4.9 5 4.9c0 4.1 2.6 6.7 7 6.7z"/><path d="M12 14.6c0-3.7 2.5-6.2 6.8-6.2 0 3.7-2.5 6.2-6.8 6.2z"/>',
-  mas:'<circle cx="5.5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.6" fill="currentColor" stroke="none"/>'};
+  mas:'<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+  apuntar:'<circle cx="12" cy="12" r="11" fill="var(--olv)" stroke="none"/><path d="M12 6.5v11M6.5 12h11" stroke="#fff" stroke-width="2.4"/>'};
 const navIco=v=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_ICO[v]||''}</svg>`;
 // Temporada: algo de recogida (jornadas, pesadas o kilos) en las 3 últimas semanas, o una recogida en curso o a punto de empezar
 function enTemporada(){ if(!visto('cuentas:cosecha')) return false; const m=AJ.barra||'auto'; if(m!=='auto') return m==='cosecha';
   return memo('temporada',()=>{ const h=hoy(), d=addDias(h,-21), en=x=>x.fecha>=d&&x.fecha<=h;
     return D.pesadas.some(en)||D.jornales.some(j=>en(j)&&esRecAce(j.tarea))||D.servicios.some(x=>en(x)&&Number(x.kilos)>0)
       ||D.tareas.some(t=>!t.hecha&&faenaDeTarea(t)==='Recogida'&&t.fecha<=addDias(h,7)&&(finTarea(t)||t.fecha)>=h); }); }
-function pintarNav(){ const nav=$('#nav'); if(!nav) return; const T=enTemporada();
-  const it=T?[['inicio','Inicio'],['cuentas','Cuentas','pc'],['jornales','Jornales'],['cosecha','Cosecha'],['tiempo','Tiempo'],['campo','Campo'],['mas','Más']]
-    :[['inicio','Inicio'],['cuentas','Cuentas'],['jornales','Jornales'],['campo','Campo'],['tiempo','Tiempo'],['mas','Más']];
+// En el móvil, 4 botones: Inicio, Apuntar (el + grande), Gente y Todo. En el ordenador, además, Cuentas, Campo y Tiempo.
+const ES_PC=()=>matchMedia('(min-width:1000px)').matches;
+function pintarNav(){ const nav=$('#nav'); if(!nav) return;
+  const it=[['inicio','Inicio'],['apuntar','Apuntar','nvAp'],['jornales','Gente'],['cuentas','Cuentas','pc'],['campo','Campo','pc'],['tiempo','Tiempo','pc'],['mas','Todo']];
   const sig=it.map(x=>x.join(':')).join(',');
   if(sig!==NAV_SIG){ NAV_SIG=sig; const cred=$('#navCred'); nav.innerHTML=it.map(([v,t,c])=>`<button type="button" data-v="${v}"${c?` class="${c}"`:''}>${navIco(v)}<span>${t}</span></button>`).join(''); if(cred) nav.append(cred);
-    // «Más» abre siempre el menú con todo (no la última pestaña que se dejó)
-    nav.querySelectorAll('button').forEach(b=>b.onclick=()=>{ if(b.dataset.v==='mas'&&VIEW!=='mas') SUB.mas='todo'; ir(b.dataset.v); }); }
-  nav.querySelectorAll('button').forEach(b=>{ b.classList.toggle('on',b.dataset.v===VIEW); b.classList.toggle('onm',T&&VIEW==='cuentas'&&b.dataset.v==='mas'); }); }
+    // «Todo» abre siempre el menú con todo; «Apuntar» abre el menú de apuntar
+    nav.querySelectorAll('button').forEach(b=>b.onclick=()=>{ if(b.dataset.v==='apuntar'){ abrirApuntar(); return; } if(b.dataset.v==='mas') SUB.mas='todo'; ir(b.dataset.v); }); }
+  const pc=ES_PC(), deTodo=!pc&&['cuentas','campo','tiempo','cosecha','ficha'].includes(VIEW);
+  nav.querySelectorAll('button').forEach(b=>{ b.classList.toggle('on',b.dataset.v===VIEW||(pc&&VIEW==='cosecha'&&b.dataset.v==='cuentas')); b.classList.toggle('onm',deTodo&&b.dataset.v==='mas'); }); }
 // ===== App instalable y notificaciones en el móvil =====
 // sw.js (junto a index.html) guarda la app para abrirla sin cobertura y recibe los avisos que manda el servidor (función olivas-push)
 var INSTALAR=null, AEMET_C=null, RAIF_C=null, AGENDA_ULT='';
@@ -3624,7 +3668,7 @@ async function pintarRaif(){ const box=$('#raifBox'); if(!box||!navigator.onLine
       <table>${(R.plagas||[]).map(x=>`<tr><td><b>${esc(x.nombre)}</b><div class="mut">${esc(x.provincia||'')}</div></td><td class="n ${col(x.nivel)}">${esc(x.nivel||'')}</td></tr>`).join('')}</table>
       ${R.recomendacion?`<p><b>Recomienda:</b> ${esc(R.recomendacion)}</p>`:''}
       ${(R.zonas||[]).length?`<p class="mut" style="margin-bottom:2px">Por zonas:</p><table>${R.zonas.map(x=>`<tr><td><b>${esc(x.zona)}</b><div class="mut">${esc(x.texto)}</div></td></tr>`).join('')}</table>`:''}
-      <p class="mut" style="font-size:12px">${z?'':'Elige tu zona en Más → Ajustes → Avisos en el móvil. '}Resumen hecho por IA del <a href="${esc(R.url||'#')}" target="_blank" rel="noopener">boletín de la RAIF</a> (Junta de Andalucía): ante la duda, manda el boletín.</p>
+      <p class="mut" style="font-size:12px">${z?'':'Elige tu zona en Todo → Ajustes → Avisos en el móvil. '}Resumen hecho por IA del <a href="${esc(R.url||'#')}" target="_blank" rel="noopener">boletín de la RAIF</a> (Junta de Andalucía): ante la duda, manda el boletín.</p>
     </details></div>`; }
 function fab(k){ const f=$('#fab'); if(!k){f.classList.add('hidden');return;} f.classList.remove('hidden'); f.onclick= typeof k==='function' ? k : ()=>abrir(k); }
 
@@ -3632,7 +3676,8 @@ function render(){
   if(VIEW==='cosecha'&&!enTemporada()){ SUB.cuentas='cosecha'; VIEW='cuentas'; }
   pintarNav();
   const V={inicio:vInicio,cuentas:vCuentas,cosecha:vCosechaSola,jornales:vJornales,campo:vCampo,tiempo:vTiempo,mas:vMas,ficha:vFicha}[VIEW];
-  $('#view').innerHTML = V(); pintarCrono();
+  $('#view').innerHTML = V(); pintarCrono(); ponerVolverTodo();
+  if(VIEW==='inicio'||(VIEW==='mas'&&(SUB.mas||'todo')==='todo')||(VIEW==='jornales'&&(SUB.jornales||'libreta')==='libreta')) $('#fab').classList.add('hidden');
   const post={tiempo:postTiempo,mas:postMas,cuentas:postPrecios,inicio:postInicio,campo:postCalc,ficha:postFicha}[VIEW]; if(post) post(); postLabores();
   document.querySelectorAll('[data-ed]').forEach(el=>el.onclick=e=>{ if(e.target.closest('[data-hecha]')) return; const [k,id]=el.dataset.ed.split(':'); if(k==='tareas'&&!el.dataset.editar) abrirTarea(id); else if(FICHAS.includes(k)&&!el.dataset.editar) verFicha(k,id); else abrir(k, D[k].find(x=>x.id===id)); });
   document.querySelectorAll('[data-hecha]').forEach(el=>el.onclick=e=>{ e.stopPropagation(); marcarHecha(el.dataset.hecha); });
@@ -3645,7 +3690,7 @@ function render(){
 function vInicio(){
   fab(()=>abrirApuntar());
   if(!D.fincas.length) return `<div class="card"><h2>Empieza por aquí</h2><p>Da de alta tus fincas con su número de olivos (sirve para repartir los gastos comunes) y sus coordenadas (para el tiempo).</p><button class="btn" onclick="ir('mas');setTimeout(()=>abrir('fincas'),0)">Añadir finca</button></div>`;
-  const C=calcular(CAMP), m=C.totI-C.totG, avT=avisos().filter(a=>a.go!=='jornales'), MAXAV=5, av=SUB.avTodos?avT:avT.slice(0,MAXAV);
+  const C=calcular(CAMP), m=C.totI-C.totG, avT=avisos().filter(a=>a.go!=='jornales'), MAXAV=3, av=SUB.avTodos?avT:avT.slice(0,MAXAV);
   // lo que debes a la gente va arriba del todo (en campaña es lo que más se mira)
   const deuda=cent(Object.values(libroPagos().C).reduce((a,c)=>a+c.deuda,0)), nDeuda=Object.values(libroPagos().C).filter(c=>c.deuda>0).length;
   const debesHtml=deuda>0?`<div class="aviso" style="cursor:pointer;display:flex;align-items:center;gap:8px;margin-bottom:10px" onclick="SUB.jornales='cuentas';ir('jornales')"><span style="flex:1">💶 Debes <b>${eur(deuda)}</b> a ${nDeuda} ${nDeuda===1?'persona o empresa':'personas o empresas'}</span><b>Qué debo ›</b></div>`:'';
@@ -3656,14 +3701,18 @@ function vInicio(){
     return `<tr class="click" onclick="VOLVER='inicio';verFinca('${f.id}')"><td>${esc(f.nombre)}<div class="mut">${f.activa?`${num(f.olivos)} olivos`:'inactiva'}</div></td><td class="n">${e0(g)}<div class="mut">${e0(r.directo)} + ${e0(r.comun)}</div></td><td class="n">${e0(i)}</td><td class="n ${mg>=0?'pos':'neg'}"><b>${e0(mg)}</b><div class="mut">${f.olivos?eur(g/f.olivos)+'/ol.':''}</div></td></tr>`; }).join('');
   return `
   ${htmlIgualQueAyer()}
-  <div class="quick"><button onclick="abrir('gastos')"><b>+</b>Gasto</button><button onclick="abrirParte()"><b>+</b>Jornada</button>${EN_COSECHA()?`<button onclick="abrir('pesadas')"><b>+</b>Pesada</button>`:`<button onclick="abrirAplicacion()"><b>+</b>Curación</button>`}<button onclick="escanear()"><b>+</b>Factura</button><button onclick="abrirApuntar()"><b>⋯</b>Más</button></div>
-  <div class="chips scrollx" aria-label="Ir a">${[['🗺️ Fincas',"SUB.mas='fincas';ir('mas')"],['📦 Almacén',"SUB.campo='almacen';ir('campo')"],['🧑‍🌾 Técnico',"SUB.campo='tecnico';ir('campo')"],['💧 Curaciones',"SUB.campo='curar';SUB.curar='trat';ir('campo')"],['🚿 Riego',"irRiego()"],['🫒 Cosecha',"SUB.cuentas='cosecha';ir('cuentas')"],['🧾 Qué debo',"SUB.jornales='cuentas';ir('jornales')"],['📄 Facturas',"SUB.cuentas='facturas';ir('cuentas')"],['📒 Cuaderno',"abrirCuaderno()"],['☰ Todo',"SUB.mas='todo';ir('mas')"]].map(([t,fn])=>`<button type="button" class="chip" onclick="${fn}">${t}</button>`).join('')}</div>
+  <div class="apuntar tri">${[['Jornada','👷',"abrirParte()"],['Pesada','⚖️',"abrir('pesadas')"],['Gasto','💶',"abrir('gastos')"],['Foto factura','📄',"escanear()"],['Curación','💧',"abrirAplicacion()"],['Otra cosa','➕',"abrirApuntar()"]].map(([t,ic,fn])=>`<button type="button" onclick="${fn}"><span>${ic}</span>${t}</button>`).join('')}</div>
   <div id="aemetBox"></div>
-  ${crono()?'':`<button class="btn sec sm" style="width:100%;margin-bottom:10px" onclick="empezarCrono()">⏱ Empezar la jornada (cronómetro)</button>`}
   ${debesHtml}
   ${resumenHoy()}
   ${htmlWidgets()}
   <div class="cols2"><div class="card"><h2>Avisos</h2><div id="avMeteo"></div>${avHtml}</div>
+  </div>
+  <div id="raifBox"></div>
+  ${(()=>{ const l=pendientesLabores().filter(g=>g.toca); const c=D.consejos[0]; const reciente=c&&difDias(c.fecha,hoy())<=7;
+    return `<div class="cols2">${l.length?`<div class="card"><h2>Qué toca<span class="sp"></span><button class="btn sec sm" onclick="SUB.campo='labores';ir('campo')">Ver todo (${l.length})</button></h2>${htmlLabores(l,2)}</div>`:''}
+    ${reciente?`<div class="card"><h2>Técnico<span class="sp"></span><button class="btn sec sm" onclick="SUB.campo='tecnico';ir('campo')">Ver</button></h2>${htmlConsejo(c,1)}</div>`:''}</div>`; })()}
+  <details class="card aj" ${ULT.ini_cuentas?'open':''} ontoggle="recordar('ini_cuentas',this.open)"><summary><b>Cuentas de la campaña</b> <span class="mut" style="font-weight:400">${eur(C.totG)} gastado · ${num(C.kilos)} kg</span></summary>
   <div class="kpis">
     <div class="kpi"><span>Ingresos ${esc(CAMP)}</span><b>${eur(C.totI)}</b></div>
     <div class="kpi"><span>Gastos ${esc(CAMP)}</span><b>${eur(C.totG)}</b></div>
@@ -3671,12 +3720,8 @@ function vInicio(){
     <div class="kpi click" onclick="SUB.cuentas='cosecha';ir('cuentas')"><span>Kilos aceituna</span><b>${num(C.kilos)}</b>${(()=>{ const ca=kilosCampana(CAMP).casa, fs=D.fincas.filter(f=>f.activa&&recogidaDe(f.id).estado!=='sin empezar'); return `${ca?`<span class="mut" style="font-size:12px">${num(ca)} para casa</span>`:''}${fs.length?`<span class="mut" style="font-size:12px;display:block">${fs.map(f=>`<span title="${esc(f.nombre)}: ${esc(txtRecogida(f.id))}">${estadoRecIco(f.id)}</span>`).join('')} <span>${fs.length===D.fincas.filter(f=>f.activa).length?'todas':fs.length+' fincas'}</span></span>`:''}`; })()}</div>
     <div class="kpi"><span>Coste por kg</span><b>${C.kilos?eur(C.totG/C.kilos):'—'}</b></div>
     <div class="kpi"><span>Coste por olivo</span><b>${C.totOl?eur(C.totG/C.totOl):'—'}</b></div>
-  </div></div>
-  <div id="raifBox"></div>
-  ${(()=>{ const l=pendientesLabores().filter(g=>g.toca); const c=D.consejos[0]; const reciente=c&&difDias(c.fecha,hoy())<=7;
-    return `<div class="cols2">${l.length?`<div class="card"><h2>Qué toca<span class="sp"></span><button class="btn sec sm" onclick="SUB.campo='labores';ir('campo')">Ver todo (${l.length})</button></h2>${htmlLabores(l,3)}</div>`:''}
-    <div class="card"><h2>Técnico<span class="sp"></span><button class="btn sm" onclick="pedirConsejo('¿Qué hago esta semana?')">${reciente?'Actualizar':'¿Qué hago esta semana?'}</button></h2>${reciente?htmlConsejo(c,1)+`<button class="btn sec sm" onclick="SUB.campo='tecnico';ir('campo')">Ver consejo completo</button>`:'<p class="mut">Pídele consejo: mira tus fincas, lo que llevas hecho, cómo viene el año y la previsión.</p>'}</div></div>`; })()}
-  <details class="card aj" ${ULT.ini_cuentas?'open':''} ontoggle="recordar('ini_cuentas',this.open)"><summary><b>Cuentas por finca y por tipo de gasto</b></summary>
+  </div>
+
   <div class="cols2"><div><h2>Por finca</h2><div class="scroll"><table style="font-size:13px">
     <tr><th>Finca</th><th class="n">Gastos</th><th class="n">Ingresos</th><th class="n">Margen</th></tr>${filas}
   </table></div><p class="mut">Gastos comunes (${eur(C.comunTot)}) e ingresos sin finca (${eur(C.ingC)}) se reparten por nº de olivos. En gastos: propios + parte de lo común.${C.amort.length?` Incluye ${eur(C.amort.reduce((s,a)=>s+a.importe,0))} de amortización de maquinaria.`:''}</p></div>
@@ -3841,7 +3886,7 @@ function evaluarTiempo(w, finca){
 function vTiempo(){
   fab(null);
   const conCoord=D.fincas.filter(f=>f.activa&&f.lat!=null&&f.lon!=null);
-  if(!conCoord.length) return `<div class="card"><h2>Tiempo</h2><p>Pon latitud y longitud a alguna finca (Más → Fincas) para ver la previsión.</p></div>`;
+  if(!conCoord.length) return `<div class="card"><h2>Tiempo</h2><p>Pon latitud y longitud a alguna finca (Todo → Fincas) para ver la previsión.</p></div>`;
   if(!SUB.tiempo) SUB.tiempo=ULT.t_tiempo;
   if(!SUB.tiempo || !conCoord.find(f=>f.id===SUB.tiempo)) SUB.tiempo=conCoord[0].id;
   return `<div class="chips scrollx">${conCoord.map(f=>`<button type="button" class="chip ${f.id===SUB.tiempo?'on':''}" onclick="SUB.tiempo='${f.id}';SUB.tDia=null;recordar('t_tiempo','${f.id}');render()">${esc(f.nombre)}</button>`).join('')}</div><div id="tOut"><div class="card mut">Cargando previsión…</div></div>`;
@@ -3882,7 +3927,7 @@ async function postTiempo(){
       <td><span class="dot ${d.spray.c}"></span>${esc(d.spray.txt)}</td><td><span class="dot ${d.work.c}"></span>${esc(d.work.txt)}</td><td><span class="dot ${d.ace.c}"></span>${esc(d.ace.txt)}</td></tr>`).join('')}
   </table></div>
   <div class="row" style="margin:6px 0;gap:6px"><span class="mut" style="flex:1">Toca un día para verlo hora a hora.</span><button class="btn sec sm" onclick="abrir('dias_perdidos',null,{finca_id:SUB.tiempo})">🚫 Hoy no se pudo trabajar</button></div>
-  <details class="adv" style="margin:0"><summary style="font-size:13px;margin:0">ⓘ Cómo se calcula</summary><p class="mut">«Olivo» (pestugar, desvaretar, desbrozar, podar) (pestugar, desvaretar, desbrozar, podar) y «Aceituna» tienen en cuenta si el olivo está mojado por lluvia, rocío o niebla. Atomizar evita las horas con la hoja mojada. ${f.umbral_hr!=null||Number(f.retraso_secado_h)?`Ajustes de ${esc(f.nombre)}: ${f.umbral_hr!=null?`se moja desde ${num(f.umbral_hr)} % de humedad`:''}${f.umbral_hr!=null&&Number(f.retraso_secado_h)?' y ':''}${Number(f.retraso_secado_h)?`${num(f.retraso_secado_h,1)} h más de secado`:''}.`:''} Es una estimación: apunta los días que no se pueda trabajar y la app se irá ajustando a esta finca. Los criterios se cambian en Más → Ajustes.</p></details>
+  <details class="adv" style="margin:0"><summary style="font-size:13px;margin:0">ⓘ Cómo se calcula</summary><p class="mut">«Olivo» (pestugar, desvaretar, desbrozar, podar) (pestugar, desvaretar, desbrozar, podar) y «Aceituna» tienen en cuenta si el olivo está mojado por lluvia, rocío o niebla. Atomizar evita las horas con la hoja mojada. ${f.umbral_hr!=null||Number(f.retraso_secado_h)?`Ajustes de ${esc(f.nombre)}: ${f.umbral_hr!=null?`se moja desde ${num(f.umbral_hr)} % de humedad`:''}${f.umbral_hr!=null&&Number(f.retraso_secado_h)?' y ':''}${Number(f.retraso_secado_h)?`${num(f.retraso_secado_h,1)} h más de secado`:''}.`:''} Es una estimación: apunta los días que no se pueda trabajar y la app se irá ajustando a esta finca. Los criterios se cambian en Todo → Ajustes.</p></details>
   ${cambia?`<div class="aviso">Según ${cal.n} días apuntados, en <b>${esc(f.nombre)}</b> ${cal.umbral!=null?`la oliva se moja ya con ${num(cal.umbral)} % de humedad (en general ${num(AJ.umb.moj_hr)} %)`:'la humedad a la que se moja es la normal'}${cal.retraso?` y tarda ${cal.retraso>0?num(cal.retraso,1)+' h más':num(-cal.retraso,1)+' h menos'} en secarse`:''}. <button class="btn sm" onclick="aplicarAjuste('${f.id}',${cal.umbral??'null'},${cal.retraso})">Aplicar</button></div>`:''}
   </div>
   ${sel?horario(w,sel):''}<div id="lluviaBox"></div>${f.riego?`<div id="riegoBox" data-f="${f.id}" data-donde="tiempo"></div>`:''}`;
@@ -3915,7 +3960,7 @@ async function postInicio(){
 }
 
 // ===== Más: fincas, maquinaria, ajustes =====
-function vMas(){ return (enTemporada()?`<button type="button" class="irCuentas" onclick="ir('cuentas')">${navIco('cuentas')}<span class="tx"><b>Cuentas</b><span class="mut">Gastos, cobros, facturas y plazos</span></span><span class="fl">›</span></button>`:'')+vMasDentro()+`<p class="creditos">Olivas v${VERSION} (${VERSION_FECHA})<br>© 2026 Alfonso Carrascosa Martínez · Hecha con Claude (Anthropic)</p>`; }
+function vMas(){ return vMasDentro()+`<p class="creditos">Olivas v${VERSION} (${VERSION_FECHA})<br>© 2026 Alfonso Carrascosa Martínez · Hecha con Claude (Anthropic)</p>`; }
 // ===== Todo, de un vistazo: cada apartado de la app a un toque, agrupado por para qué sirve =====
 const TODO=[
   ['Hoy',[['🏠','Inicio','avisos, tiempo y lo que toca',"ir('inicio')"],['✅','Qué toca','calendario de labores por finca',"SUB.campo='labores';ir('campo')"],['📅','Agenda','tareas, citas y reuniones',"SUB.campo='tareas';ir('campo')"],['🌤️','Tiempo','previsión, lluvia y heladas',"ir('tiempo')"]]],
@@ -3923,16 +3968,20 @@ const TODO=[
   ['Fincas',[['🗺️','Fincas','ficha de cada una',"SUB.mas='fincas';ir('mas')"],['🚿','Riego','comunidades, turnos y agua del año',"SUB.mas='riego';ir('mas')"]]],
   ['Cosecha y dinero',[['🫒','Cosecha','pesadas, kilos, aforo y campañas',"SUB.cuentas='cosecha';ir('cuentas')"],['💶','Gastos','',"SUB.cuentas='gastos';ir('cuentas')"],['💰','Cobros','anticipos y liquidaciones',"SUB.cuentas='ingresos';ir('cuentas')"],['📄','Facturas','',"SUB.cuentas='facturas';ir('cuentas')"],['📈','Precios','aceite, gasóleo, cooperativa o puesto',"SUB.cuentas='precios';ir('cuentas')"],['🗂️','Papeles y plazos','PAC, seguro, renta, rentas de fincas',"SUB.cuentas='papeles';ir('cuentas')"]]],
   ['Gente',[['📖','Libreta de jornales','quién vino cada día',"SUB.jornales='libreta';ir('jornales')"],['🧾','Qué debo','pagar y mandar la cuenta',"SUB.jornales='cuentas';ir('jornales')"],['👥','Gente y empresas','fichas, precios, carnés',"SUB.jornales='trab';ir('jornales')"]]],
-  ['Máquinas y ajustes',[['🚜','Máquinas','ITV, seguro y mantenimiento',"SUB.mas='maq';ir('mas')"],['⚙️','Ajustes','avisos, labores, barra de abajo',"SUB.mas='ajustes';ir('mas')"],['💾','Copia de seguridad','',"abrirCopia()"],['❓','¿Dónde está…?','cada cosa y dónde encontrarla',"SUB.mas='ayuda';ir('mas')"]]]];
-function vTodo(){ const fs=D.fincas.filter(f=>f.activa);
-  return `
+  ['Máquinas y ajustes',[['🚜','Máquinas','ITV, seguro y mantenimiento',"SUB.mas='maq';ir('mas')"],['⚙️','Ajustes','avisos, labores, tamaño de letra',"SUB.mas='ajustes';ir('mas')"],['💾','Copia de seguridad','',"abrirCopia()"],['❓','¿Dónde está…?','cada cosa y dónde encontrarla',"SUB.mas='ayuda';ir('mas')"]]]];
+// Lo que más se usa, en grande arriba; el resto, más abajo y más pequeño
+const TODO_PRIN=['Cosecha','Gastos','Facturas','Cobros','Curaciones','Almacén','Qué toca','Tiempo','Qué debo','Fincas'];
+function vTodo(){ const fs=D.fincas.filter(f=>f.activa), all=TODO.flatMap(([g,L])=>L).filter(x=>x[1]!=='Inicio');
+  const prin=TODO_PRIN.map(t=>all.find(x=>x[1]===t)).filter(Boolean), resto=TODO.map(([g,L])=>[g,L.filter(x=>x[1]!=='Inicio'&&!TODO_PRIN.includes(x[1]))]).filter(([g,L])=>L.length);
+  const btn=([i,t,d,fn],mini)=>`<button type="button" onclick="${fn}" title="${esc(d||t)}"><span>${i}</span><div style="min-width:0"><div>${esc(t)}</div>${mini&&d?`<div class="mut">${esc(d)}</div>`:''}</div></button>`;
+  return `<div class="card"><div class="apuntar grande">${prin.map(x=>btn(x)).join('')}</div></div>
     ${fs.length?`<div class="card"><h2>Tus fincas</h2><div class="chips" style="margin:0">${fs.map(f=>`<button type="button" class="chip" onclick="VOLVER='mas';verFinca('${f.id}')">${estadoRecIco(f.id)} ${esc(f.nombre)}</button>`).join('')}</div></div>`:''}
-    <div class="card">${TODO.map(([g,L])=>`<div class="grp">${esc(g)}</div><div class="apuntar mini">${L.map(([i,t,d,fn])=>`<button type="button" onclick="${fn}" title="${esc(d||t)}"><span>${i}</span><div style="min-width:0"><div>${esc(t)}</div>${d?`<div class="mut">${esc(d)}</div>`:''}</div></button>`).join('')}</div>`).join('')}</div>`; }
+    <div class="card"><h2>Otras cosas</h2>${resto.map(([g,L])=>`<div class="grp">${esc(g)}</div><div class="apuntar mini">${L.map(x=>btn(x,1)).join('')}</div>`).join('')}</div>`; }
 function vMasDentro(){
   const s=SUB.mas||'todo';
   fab(s==='fincas'?'fincas':s==='maq'?'maquinas':s==='riego'?'riego_pagos':null);
   const tabs=`<div class="tabs2">${[['todo','Todo'],['fincas','Fincas'],['riego','Riego'],['maq','Máquinas'],['ajustes','Ajustes'],['ayuda','¿Dónde está?']].filter(([k])=>k==='todo'||visto('mas:'+k)).map(([k,t])=>`<button data-sub="mas:${k}" class="${s===k?'on':''}">${t}</button>`).join('')}</div>`;
-  if(s==='todo') return tabs+vTodo();
+  if(s==='todo') return vTodo();
   if(s==='riego') return tabs+vRiego();
   if(s==='ayuda') return tabs+vAyuda();
   if(s==='fincas'){
@@ -3967,7 +4016,7 @@ function vMasDentro(){
   </div>
   ${htmlAjustesViajes()}
   <div class="card"><h2>🔔 Avisos en el móvil</h2><div id="avisosMovil"><p class="mut">Comprobando…</p></div></div>
-  <div class="card"><h2>Barra de abajo</h2><p class="mut">En la recogida pongo «Cosecha» en la barra y «Cuentas» pasa a Más. Si lo prefieres siempre igual, elígelo aquí.</p><div class="chips">${[['auto','Según la recogida'],['cosecha','Siempre con Cosecha'],['cuentas','Siempre con Cuentas']].map(([k,t])=>`<button type="button" class="chip ${(AJ.barra||'auto')===k?'on':''}" onclick="ponerBarra('${k}',this)">${t}</button>`).join('')}</div></div>
+  <div class="card"><h2>Tamaño de la letra</h2><p class="mut">En este móvil. La grande se lee mejor y los botones son más fáciles de tocar.</p><div class="chips">${[['grande','Grande'],['normal','Normal']].map(([k,t])=>`<button type="button" class="chip ${(document.documentElement.classList.contains('grande')?'grande':'normal')===k?'on':''}" onclick="ponerLetra('${k}',this)">${t}</button>`).join('')}</div></div>
   <div class="card"><h2>Secciones que uso</h2><p class="mut">Desmarca lo que no uses para que no estorbe. Se puede volver a poner cuando quieras.</p>${SECCIONES.map(([k,t])=>`<label class="chk"><input type="checkbox" data-secc="${k}" ${visto(k)?'checked':''}> ${esc(t)}</label>`).join('')}</div>
   <div class="card"><h2>Cuaderno de campo<span class="sp"></span><button class="btn sm" onclick="abrirCuaderno()">Sacar cuaderno</button></h2><p class="mut">Tus datos de titular, carné, asesor y almazaras para el cuaderno de explotación.</p><button class="btn sec sm" onclick="abrirDatosCuaderno()">Datos del titular y almazaras</button> <button class="btn sec sm" onclick="abrirDAT()">Sacar DAT</button></div>
   <div class="card"><h2>Labores del calendario<span class="sp"></span><button class="btn sec sm" onclick="nuevaLabor()">+ Labor propia</button></h2><p class="mut">Desmarca las que no hagas (p. ej. tratamiento de suelo si llevas cubierta).</p>
@@ -4789,7 +4838,7 @@ async function pintarRiego(f){
     txt=`En los próximos 7 días el olivo ${R.sig.neto>0?`gastará unos <b>${num(l(R.sig.litros*r))} l por olivo</b>${R.lh?` (${fHoras(R.sig.horas*r)} de goteo)`:''}`:'tendrá bastante con la lluvia prevista'}.`; }
   else if(cfg.fijas){ const lt=H&&R.lh?H*R.lh:null, cov=lt!=null&&N.litros>0?lt/N.litros:null;
     cab=kpi(P.cuando?'Próximo riego':'Riego',P.cuando?dT(P.cuando):'—')+kpi(`Tu turno${lt?` (${num(lt)} l/olivo)`:''}`,H?fHoras(H):'—');
-    txt=!H?`Pon las horas de cada turno en ${cN} (Más → Riego), o en la finca si son otras.`:!R.lh?'Pon los goteros por olivo y los litros/hora (Editar datos) para saber cuánta agua da tu turno.'
+    txt=!H?`Pon las horas de cada turno en ${cN} (Todo → Riego), o en la finca si son otras.`:!R.lh?'Pon los goteros por olivo y los litros/hora (Editar datos) para saber cuánta agua da tu turno.'
       :cubre?'La lluvia ha cubierto lo que ha gastado el olivo: si puedes, sáltate este riego.'
       :cov>=1.15?`Te sobra: los ${num(l(N.litros))} l por olivo que ${ha} ${gasto} se reponen con <b>${fHoras(N.horas)}</b>.`
       :`Con tu turno das el <b>${num(Math.min(cov,1)*100)} %</b> de los ${num(l(N.litros))} l por olivo que ${ha} ${gasto}.`; }
@@ -5237,8 +5286,8 @@ async function costeViaje(fid, vehId){
   const kmT=K.km*2, litros=Math.round(kmT*cons/100*100)/100;
   return {v,km:kmT,aprox:K.aprox,litros,precio,est,tipo,coste:precio?Math.round(litros*precio*100)/100:null};
 }
-function textoViaje(c){ if(!c) return '<span class="mut">Pon los km hasta la finca (Más → Ajustes → Viajes) para calcularlo.</span>';
-  if(c.falta==='consumo') return c.v.tipo==='Tractor'?`${esc(c.v.nombre)}: se apunta el día de trabajo en esta finca (para repartir su gasóleo B).`:`<span class="mut">${num(c.km,1)} km · falta el consumo de ${esc(c.v.nombre)} (Más → Ajustes → Viajes).</span>`;
+function textoViaje(c){ if(!c) return '<span class="mut">Pon los km hasta la finca (Todo → Ajustes → Viajes) para calcularlo.</span>';
+  if(c.falta==='consumo') return c.v.tipo==='Tractor'?`${esc(c.v.nombre)}: se apunta el día de trabajo en esta finca (para repartir su gasóleo B).`:`<span class="mut">${num(c.km,1)} km · falta el consumo de ${esc(c.v.nombre)} (Todo → Ajustes → Viajes).</span>`;
   return `${esc(c.v.nombre)}: ${num(c.km,1)} km${c.aprox?' (aprox.)':''} · ${num(c.litros,1)} l${c.coste!=null?` × ${num(c.precio,3)} € = <b>${eur(c.coste)}</b>`:' · sin precio del combustible'}`; }
 // Varios días y vehículos de golpe: el coste se calcula una vez por vehículo y se guarda todo en una sola llamada
 async function apuntarViajes(fid, fechas, vehIds, motivo){
@@ -5270,7 +5319,7 @@ function htmlAjustesViajes(){
   return `<div class="card"><h2>Viajes a las fincas</h2><p class="mut">Para saber lo que te cuesta cada ida y vuelta (días perdidos y jornadas). Se calcula con los km, el consumo y el precio de hoy en tu gasolinera.</p>
     ${v.length?`<span class="clab">Vehículo de siempre</span><div class="chips">${v.map(m=>`<button class="chip ${m.id===sel?.id?'on':''}" onclick="AJ.veh_viaje='${m.id}';guardarAjustes(true);render()">${esc(m.nombre)}</button>`).join('')}</div>
     ${sel?`<div class="grid2"><label>Consumo de ${esc(sel.nombre)} (l/100 km)<input id="vjCons" inputmode="decimal" value="${sel.consumo_l100!=null?String(sel.consumo_l100).replace('.',','):''}" placeholder="p. ej. 8"></label><div><span class="clab">Combustible</span><div class="chips" id="vjComb">${Object.entries(COMB).map(([k,[n]])=>`<button class="chip ${(sel.combustible||(sel.tipo==='Tractor'?'B':'A'))===k?'on':''}" data-c="${k}">${n}</button>`).join('')}</div></div></div>`:''}`
-      :'<p class="mut">Da de alta tu coche o todoterreno en Más → Máquinas → + Vehículo.</p>'}
+      :'<p class="mut">Da de alta tu coche o todoterreno en Todo → Máquinas → + Vehículo.</p>'}
     <span class="clab">Km de casa a cada finca (solo ida, puedes corregirlos)</span>
     <table>${fs.map(f=>{ const K=kmFinca(f); return `<tr><td>${esc(f.nombre)}</td><td class="n" style="width:110px"><input data-kmf="${f.id}" inputmode="decimal" value="${f.km_ida!=null?String(f.km_ida).replace('.',','):''}" placeholder="${K&&K.aprox?'≈ '+num(K.km,1):'km'}" style="text-align:right"></td></tr>`; }).join('')}</table>
     <div class="lab" style="margin:8px 0"><b>¿Desde dónde sales?</b> <span class="mut">${AJ.casa?'Ahora: '+esc(AJ.casa.nombre||'guardado'):'Aún no lo sé'}</span>
@@ -5559,7 +5608,7 @@ function hermanas(m){ const b=baseNom(m.nombre); return b&&b!==m.nombre?D.maquin
 function avisosMant(h){ const G={}; D.maquinas.filter(m=>m.activa!==false).forEach(m=>{ const toca=estadoMant(m,h).filter(e=>!e.nunca&&e.pct>=1); if(!toca.length) return;
     const k=baseNom(m.nombre)+'|'+toca.map(e=>e.p.t).join(','); (G[k]=G[k]||{m,toca,n:[]}).n.push(m); });
   return Object.values(G).map(g=>({c:'',t:`🔧 <b>${esc(g.n.length>1?`${baseNom(g.m.nombre)} (${g.n.length})`:g.m.nombre)}</b>: toca ${g.toca.map(e=>`${esc(e.p.t.toLowerCase())} (${esc(e.txt)})`).join(', ')}`,ord:28,fn:`abrirMant('${g.m.id}')`})); }
-function abrirMant(mid){ const L=D.maquinas.filter(m=>m.activa!==false); if(!L.length){ toast('Da de alta antes tus máquinas (Más → Máquinas)'); return; }
+function abrirMant(mid){ const L=D.maquinas.filter(m=>m.activa!==false); if(!L.length){ toast('Da de alta antes tus máquinas (Todo → Máquinas)'); return; }
   const m=L.find(x=>x.id===mid)||L.find(x=>x.id===ULT.mant_maq)||L.find(x=>x.tipo==='Tractor')||L[0];
   const plan=planMaq(m), E=estadoMant(m), H=mantDe(m.id).slice(0,8), tipos=[...plan.map(p=>p.t),...MANT_EXTRA.filter(x=>!plan.some(p=>p.t===x))];
   const conH=m.horas!=null||plan.some(p=>p.h)||['Tractor','Atomizador'].includes(m.tipo);
