@@ -227,7 +227,7 @@ html.grande .apuntar.tri button{font-size:14.5px}
 // Letra grande salvo que se haya elegido la normal en Ajustes (se guarda en este móvil)
 try{ document.documentElement.classList.toggle('grande', localStorage.getItem('olv_letra')!=='normal'); }catch(e){ document.documentElement.classList.add('grande'); }
 function ponerLetra(k,el){ try{ localStorage.setItem('olv_letra',k); }catch(e){} document.documentElement.classList.toggle('grande',k!=='normal'); el.parentNode.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===el)); }
-const VERSION = '3.69';
+const VERSION = '3.70';
 const VERSION_FECHA = '17 dic 2026';
 const CREDITOS = `Olivas v${VERSION} (${VERSION_FECHA}) · © 2026 Alfonso Carrascosa Martínez · Hecha con Claude (Anthropic)`;
 const SUPA_URL = 'https://kseyndjbmkaflpoqitsj.supabase.co';
@@ -1192,7 +1192,7 @@ function avisos(){
     else if(d<=u.itv_dias) out.push({c:d<=7?'bad':'',t:`Riego: <b>${esc(r.concepto)} ${esc(comNom(r.comunidad_id))}</b> ${eur(r.importe)} vence el ${fFecha(r.vencimiento)}`,ord:d,riego:1}); });
   { const liq=D.ingresos.some(i=>i.campana===CAMP&&/Liquidaci/.test(i.tipo||'')); const pr=rentas().reduce((a,r)=>a+r.pend,0);
     if(liq&&pr>0) out.push({c:'',t:`Ya has cobrado liquidación: queda la renta de las fincas arrendadas, <b>${eur(pr)}</b>`,ord:49,fn:"SUB.cuentas='papeles';ir('cuentas')"}); }
-  out.push(...avisosExtra(h)); out.push(...avisosMuestras(h)); out.push(...avisosMant(h)); out.push(...avisosRiego(h));
+  out.push(...avisosExtra(h)); out.push(...avisosMuestras(h)); out.push(...avisosMant(h)); out.push(...avisosRiego(h)); out.push(...avisosAlmacen(h));
   const deb=Object.values(pendientes()).filter(v=>v>0).reduce((a,b)=>a+b,0);
   if(deb>0) out.push({c:'',t:`Debes <b>${eur(deb)}</b> a trabajadores${D.empresas.length?' y empresas':''}`,ord:50,go:'jornales'});
   return out.sort((a,b)=>a.ord-b.ord);
@@ -2496,6 +2496,13 @@ function abrirAplicacion(apl=null, cubaId=null, pre=null){
         if(p){ cCuba+=pc.n*p; extra+=` · ≈ ${eur(pc.n*p)} por cuba`; } else sinPrecio++;
         if(a.cantidad!=null){ const q=Number(a.cantidad); extra+=tN>q+1e-9?` · <b class="neg">te faltan ${fCant({n:tN-q,u:pc.u})}</b> (tienes ${fCant({n:q,u:pc.u})})`:` · quedarán ${fCant({n:q-tN,u:pc.u})}`; } }
       else if(pc&&a) sinPrecio++;
+      // más que la etiqueta, o más tratamientos de los que deja por campaña en esta finca
+      if(pc&&a&&Number(a.etiqueta_dosis_max||a.etiqueta_dosis)>0&&a.etiqueta_ud){ const mx=porCuba(Number(a.etiqueta_dosis_max||a.etiqueta_dosis),a.etiqueta_ud,cuba,lha,udAlm(nom));
+        if(mx&&mx.u===pc.u&&pc.n>mx.n*1.05) extra+=`<br><b class="neg">⚠️ Más que la etiqueta:</b> como mucho ${fCant(mx)} por cuba (${nn(Number(a.etiqueta_dosis_max||a.etiqueta_dosis))} ${esc(a.etiqueta_ud)}).`; }
+      if(a&&f){ const mxA=maxAplic(a); if(mxA){ const fe=F.fecha?.value||hoy(), [ci,cf]=campRango(campDe(fe)), id=a.id;
+        const hechas=new Set(D.tratamientos.filter(t=>t.finca_id===f.id&&t.fecha>=ci&&t.fecha<=cf&&(!apl||t.aplicacion_id!==apl.id)&&buscaAlm(t.producto,true)?.id===id).map(t=>t.aplicacion_id||t.fecha)).size;
+        if(hechas+1>mxA) extra+=`<br><b class="neg">⚠️ Ya van ${hechas} ${hechas===1?'tratamiento':'tratamientos'} con este producto en ${esc(f.nombre)} esta campaña</b>: la etiqueta deja ${mxA} como mucho.`;
+        else if(hechas) extra+=` <span class="mut">· ${hechas+1}.º de ${mxA} esta campaña</span>`; } }
       const conv=pc&&/^(kg|l)$/.test(pc.u)&&!/cuba$/.test(F[`du_${i}`].value);
       el.innerHTML = pc ? `Por cuba: <b>${fCant(pc)}</b>${nc?` · en total: <b>${fCant({n:pc.n*nc,u:pc.u})}</b>`:''}${extra}${conv?` <button type="button" class="btn sec sm" data-acuba="${i}" style="margin-top:4px">Poner ${fCant(pc)} por cuba</button>`:''}` : (/ha$/.test(F[`du_${i}`].value)&&!lha?(herb?'Para dosis por hectárea pon arriba cuántos olivos haces con una cuba.':'Para dosis por hectárea pon en la finca sus hectáreas y cuántas cubas gastas.'):''); });
     $('#aRes').innerHTML = tot ? `Caldo: <b>${num(tot)} l</b>${ol?` · <b>${num(tot/ol,1)} l por olivo</b>`:''}${lha?` · ${num(lha)} l/ha${herb?' tratada':''}`:''}${cCuba?`<br>Productos: ≈ <b>${eur(cCuba)} por cuba</b>${nc?` · <b>${eur(cCuba*nc)}</b> en total`:''}${ol&&nc?` · ${eur(cCuba*nc/ol)} por olivo`:''}${sinPrecio?' <span class="mut">(sin contar los que no tienen precio en una factura)</span>':''}`:''}` : 'Pon la cuba y el nº de cubas para calcular.';
@@ -4365,7 +4372,7 @@ function revisarFicha(a,d){ if(!a) return; d=d||{}; const ma=(d.materias_activas
   const F=$('#frm'); activarChips(F); F.querySelectorAll('[data-cand]').forEach(b=>b.onclick=()=>identificarProducto(a.id,b.dataset.cand));
   F.onsubmit=async e=>{ e.preventDefault(); const lin=t=>t.split('\n').map(x=>x.trim()).filter(Boolean);
     const fi={nombre_comercial:F.nombre_comercial.value.trim()||null, tipo:F.tipo.value||null, ma:F.ma.value.trim()||null, formulacion:F.formulacion.value.trim().toUpperCase()||null, fabricante:F.fabricante.value.trim()||null, estado:F.estado.value||null, para_que:F.para_que.value.trim()||null,
-      no_mezclar:lin(F.nomz.value), precauciones:lin(F.prec.value), almacenamiento:d.almacenamiento||null, plazo:d.plazo_seguridad_dias||null, registro:d.registro||null, fuentes:d.fuentes||[], fecha:hoy(), confirmada:true,
+      no_mezclar:lin(F.nomz.value), precauciones:lin(F.prec.value), almacenamiento:d.almacenamiento||null, max_aplicaciones:Number(d.max_aplicaciones)||null, plazo:d.plazo_seguridad_dias||null, registro:d.registro||null, fuentes:d.fuentes||[], fecha:hoy(), confirmada:true,
       envase:F.envase.value.trim()||null, reentrada:pn(F.reentrada.value)||null, tmax:pn(F.tmax.value)||null, registro_caduca:F.regcad.value||null, autorizado_olivo:d.autorizado_olivo??null};
     // lo que falte en el producto, de la ficha: dosis de la etiqueta, registro y litros o kilos
     const u={ficha:fi}, dz=d.dosis_olivo; if(dz&&!(a.etiqueta_dosis>0)&&(dz.min||dz.max)&&['g/100L','cc/100L','%','kg/ha','l/ha'].includes(dz.unidad)){ u.etiqueta_dosis=dz.min||dz.max; if(dz.max&&dz.min&&dz.max>dz.min) u.etiqueta_dosis_max=dz.max; u.etiqueta_ud=dz.unidad; }
@@ -4387,7 +4394,7 @@ function htmlFicha0(a){ const f=fichaDe(a);
     ${[f.envase?`envase de ${esc(f.envase)}`:'',f.reentrada?`reentrada ${num(f.reentrada)} h`:'',f.tmax?`no aplicar con más de ${num(f.tmax)} °C`:'',f.plazo?`plazo de seguridad ${num(f.plazo)} días`:''].filter(Boolean).length?`<p class="mut">${[f.envase?`envase de ${esc(f.envase)}`:'',f.reentrada?`reentrada ${num(f.reentrada)} h`:'',f.tmax?`no aplicar con más de ${num(f.tmax)} °C`:'',f.plazo?`plazo de seguridad ${num(f.plazo)} días`:''].filter(Boolean).join(' · ')}</p>`:''}
     ${f.autorizado_olivo===false?'<p class="aviso bad">Según el registro, no está autorizado en olivo.</p>':f.registro_caduca?`<p class="${f.registro_caduca<addDias(hoy(),90)?'neg':'mut'}">Su autorización caduca el ${fFecha(f.registro_caduca)}</p>`:''}
     <p class="mut" style="font-size:12px">${f.fabricante?esc(f.fabricante)+' · ':''}confirmado el ${fFecha(f.fecha)}${f.fuentes?.length?` · <a href="${esc(f.fuentes[0].url)}" target="_blank" rel="noopener">fuente</a>`:''} · <a href="#" onclick="event.preventDefault();identificarProducto('${a.id}')">volver a buscar</a></p></div>`; }
-const fichaAEdit=f=>f?{nombre_comercial:f.nombre_comercial,tipo:f.tipo,materias_activas:f.ma?[{nombre:f.ma}]:[],formulacion:f.formulacion,fabricante:f.fabricante,estado:f.estado,para_que:f.para_que,mezclas:{no_mezclar_con:f.no_mezclar,precauciones:f.precauciones},plazo_seguridad_dias:f.plazo,registro:f.registro,fuentes:f.fuentes,envase:f.envase,reentrada_horas:f.reentrada,temperatura_max:f.tmax,registro_caduca:f.registro_caduca,autorizado_olivo:f.autorizado_olivo,almacenamiento:f.almacenamiento}:{};
+const fichaAEdit=f=>f?{nombre_comercial:f.nombre_comercial,tipo:f.tipo,materias_activas:f.ma?[{nombre:f.ma}]:[],formulacion:f.formulacion,fabricante:f.fabricante,estado:f.estado,para_que:f.para_que,mezclas:{no_mezclar_con:f.no_mezclar,precauciones:f.precauciones},plazo_seguridad_dias:f.plazo,registro:f.registro,fuentes:f.fuentes,envase:f.envase,reentrada_horas:f.reentrada,temperatura_max:f.tmax,registro_caduca:f.registro_caduca,autorizado_olivo:f.autorizado_olivo,almacenamiento:f.almacenamiento,max_aplicaciones:f.max_aplicaciones}:{};
 // Precio por kg o litro de un producto del almacén, de su última factura
 function precioAlm(a){ if(!a) return null; const L=D.factura_lineas.filter(l=>buscaAlm(l.nombre_comun||l.producto,true)?.id===a.id).map(l=>({l,f:D.facturas.find(x=>x.id===l.factura_id)})).filter(x=>x.f).sort((x,y)=>y.f.fecha.localeCompare(x.f.fecha));
   for(const x of L){ const p=precioBase(x.l,a.unidad||'l',x.f); if(p>0) return p; } return null; }
@@ -4998,6 +5005,25 @@ async function borrarRiego(id,sinPreguntar){ const x=D.riegos.find(r=>r.id===id)
   toast(`Quitado el riego del ${fFecha(x.fecha)} en ${fincaNom(x.finca_id)}`, async()=>{ const {id:_,user_id,created_at,...resto}=x; await insertar('riegos',resto); await cargar('riegos'); render(); toast('Vuelto a poner'); }); }
 // Avisos de riego: hoy y mañana (con días fijos o cada X días)
 function fincasRiegoDia(d){ return D.fincas.filter(f=>f.activa&&f.riego&&esDiaRiego(confRiego(f),d)&&!D.riegos.some(r=>r.finca_id===f.id&&enRiego(r,d))); }
+// Máximo de tratamientos por campaña que deja la etiqueta (de la ficha o de las notas)
+function maxAplic(a){ const f=fichaDe(a); if(Number(f?.max_aplicaciones)>0) return Number(f.max_aplicaciones);
+  const t=`${a?.notas||''} ${(f?.precauciones||[]).join(' ')}`.toLowerCase();
+  const m=/m[aá]x(?:imo|\.)?\s*(?:de\s*)?(\d+)\s*aplicaciones/.exec(t)||/ni de (\d+) aplicaciones/.exec(t)||/(\d+)\s*n[ºo°]\.?\s*aplic/.exec(t)||/(\d+)\s*aplicaci[oó]n(?:es)? (?:por|al|a la) (?:campa|año)/.exec(t);
+  return m?Number(m[1]):null; }
+// Lo que se acaba: antes de cada época, avisa si no queda producto para la labor que viene (o queda menos de lo que se echó el año pasado por estas fechas)
+const PROD_FAM={cobre:a=>infoProd(a.nombre).c.has('cobre'), herbicida:a=>a.tipo==='Herbicida', abonado:a=>a.tipo==='Abono de suelo', foliar:a=>['Abono foliar','Aminoácidos / bioestimulante'].includes(a.tipo), prays:a=>a.tipo==='Insecticida'};
+const NOM_FAM={cobre:'cobre',herbicida:'herbicida',abonado:'abono de suelo',foliar:'abono foliar',prays:'insecticida'};
+function avisosAlmacen(h){ const out=[], act=D.almacen.filter(a=>a.activo!==false), ya=new Set();
+  const meses=[1,2].map(k=>Number(addDias(h,k*30).slice(5,7))), mesHoy=Number(h.slice(5,7));
+  LABORES.filter(L=>PROD_FAM[L.fam]&&(L.meses||[]).some(m=>meses.includes(m))&&!(L.meses||[]).includes(mesHoy)).forEach(L=>{ if(ya.has(L.fam)) return; ya.add(L.fam);
+    const ps=act.filter(PROD_FAM[L.fam]), hay=ps.filter(a=>Number(a.cantidad)>0);
+    if(!hay.length) out.push({c:'',t:`Para <b>${esc(L.nombre.toLowerCase())}</b> (${L.meses.map(m=>MESES[m]).join(', ')}) <b>no te queda ${NOM_FAM[L.fam]}</b>${ps.length?`: ${ps.slice(0,3).map(a=>esc(a.nombre)).join(', ')} a 0`:''}. Cómpralo con tiempo.`,ord:40,fn:"SUB.campo='almacen';ir('campo')"}); });
+  // el año pasado, en los próximos 60 días: lo que se echó de cada producto frente a lo que queda
+  const ini=addDias(h,-365), fin=addDias(h,-305), usado={};
+  D.tratamientos.filter(t=>t.fecha>=ini&&t.fecha<=fin).forEach(t=>{ const a=buscaAlm(t.producto); if(!a||a.cantidad==null) return; const q=normU(t.cantidad,t.unidad||a.unidad); if(q&&q.u===(a.unidad||'')) usado[a.id]=(usado[a.id]||0)+q.n; });
+  const cortos=Object.entries(usado).map(([id,n])=>[act.find(a=>a.id===id),n]).filter(([a,n])=>a&&Number(a.cantidad)<n*0.9);
+  if(cortos.length) out.push({c:'',t:`El año pasado por estas fechas echaste más de lo que te queda: ${cortos.map(([a,n])=>`<b>${esc(a.nombre)}</b> (echaste ${fCant({n,u:a.unidad})}, tienes ${fCant({n:Number(a.cantidad)||0,u:a.unidad})})`).join(' · ')}`,ord:41,fn:"SUB.campo='almacen';ir('campo')"});
+  return out; }
 function avisosRiego(h){ const out=[], a=fincasRiegoDia(h), m=fincasRiegoDia(addDias(h,1)).filter(f=>!a.includes(f)), bl=l=>yLista(l.map(f=>`<b>${esc(f.nombre)}</b>`));
   if(a.length) out.push({c:'',t:`Hoy te toca regar ${bl(a)}: toca para ver cuántas horas`,ord:6,fn:`verFicha('fincas','${a[0].id}')`});
   if(m.length) out.push({c:'',t:`Mañana toca regar ${bl(m)}`,ord:30,fn:`verFicha('fincas','${m[0].id}')`});
