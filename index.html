@@ -227,7 +227,7 @@ html.grande .apuntar.tri button{font-size:14.5px}
 // Letra grande salvo que se haya elegido la normal en Ajustes (se guarda en este móvil)
 try{ document.documentElement.classList.toggle('grande', localStorage.getItem('olv_letra')!=='normal'); }catch(e){ document.documentElement.classList.add('grande'); }
 function ponerLetra(k,el){ try{ localStorage.setItem('olv_letra',k); }catch(e){} document.documentElement.classList.toggle('grande',k!=='normal'); el.parentNode.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===el)); }
-const VERSION = '3.65';
+const VERSION = '3.66';
 const VERSION_FECHA = '17 dic 2026';
 const CREDITOS = `Olivas v${VERSION} (${VERSION_FECHA}) · © 2026 Alfonso Carrascosa Martínez · Hecha con Claude (Anthropic)`;
 const SUPA_URL = 'https://kseyndjbmkaflpoqitsj.supabase.co';
@@ -1660,7 +1660,7 @@ async function leerFactura(file){
     const {data:res,error}=await sb.functions.invoke('leer-factura',{body:{data,mime,categorias:AJ.cats}});
     if(error){ let m=error.message; try{ const j=await error.context.json(); m=j.error||m; }catch(e){} throw new Error(m); }
     if(!res?.datos) throw new Error(res?.error||'No se pudo leer');
-    revisarFactura(res.datos, blob, mime, res.proveedor_ia);
+    revisarFactura(res.datos, blob, mime, res.proveedor_ia, res.avisos);
   }catch(e){
     $('#frm').innerHTML=`<h3>No se pudo leer la factura</h3><p class="neg">${esc(e.message)}</p><p class="mut">Puedes probar con otra foto (bien iluminada, sin cortar) o apuntarla a mano como gasto.</p><div class="row" style="justify-content:flex-end"><button type="button" class="btn sec" onclick="$('#dlg').close()">Cerrar</button><button type="button" class="btn" onclick="escanear()">Otra foto</button></div>`;
   }
@@ -1672,7 +1672,7 @@ const numIA=n2, fmtIA=v=>{ const x=n2(v); return x==null?'':String(x).replace('.
 function fechaIA(v){ const t=String(v||'').trim(); let m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t); if(!m){ m=/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2}|\d{4})$/.exec(t); if(!m) return null; m=[0,m[3].length===2?'20'+m[3]:m[3],m[2],m[1]]; }
   const y=+m[1], mo=+m[2], d=+m[3]; if(!(mo>=1&&mo<=12&&d>=1&&d<=31&&y>2000&&y<2100)) return null; return `${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`; }
 const avisoFecha=v=>v&&!fechaIA(v)?`<p class="neg" style="margin:4px 0">No he entendido la fecha («${esc(v)}»): revísala.</p>`:'';
-function revisarFactura(d, blob, mime, ia){
+function revisarFactura(d, blob, mime, ia, avisosIA){
   const cats=AJ.cats;
   const L=(d.lineas||[]).map(l=>({...l, categoria: cats.includes(l.categoria)?l.categoria:(cats.includes('Otros')?'Otros':cats[0])}));
   const fincaDef=ULT.f_finca??'';
@@ -1693,6 +1693,7 @@ function revisarFactura(d, blob, mime, ia){
   const dup=D.facturas.find(f=>d.numero&&f.numero===d.numero&&(f.proveedor||'').toLowerCase()===(d.proveedor||'').toLowerCase());
   $('#frm').innerHTML=`<h3>Revisar factura</h3>
     <p class="mut">Leída por ${ia==='gemini'?'Gemini':'Claude'}. Repasa sobre todo el total.</p>
+    ${(avisosIA||[]).length?`<div class="aviso bad"><b>Al comprobar las cuentas de la factura:</b>${avisosIA.map(x=>`<div>· ${esc(x)}</div>`).join('')}</div>`:''}
     ${dup?`<p class="neg">Ya tienes una factura ${esc(d.numero)} de ${esc(d.proveedor)} del ${fFecha(dup.fecha)}.</p>`:!dup&&dupF?`<p class="neg">Ojo: ya tienes una factura de ${eur(dupF.total)} del ${fFecha(dupF.fecha)}${dupF.proveedor?' ('+esc(dupF.proveedor)+')':''}. ¿No será la misma?</p>`:''}
     ${dupG?`<div class="aviso bad" style="margin:6px 0">Ya tienes un gasto suelto de ${eur(dupG.importe)} del ${fFecha(dupG.fecha)} (${esc(dupG.concepto||dupG.categoria)}).<label class="chk" style="margin:4px 0 0"><input type="checkbox" name="susG" value="${dupG.id}" checked> Es el mismo: quítalo al guardar la factura (si no, se contaría dos veces)</label></div>`:''}
     <label>Total con IVA (€) *<input name="total" class="big" inputmode="decimal" value="${fmt(d.total)}"></label>
@@ -4300,7 +4301,7 @@ function rellenarConEtiqueta(d){
 async function identificarProducto(aid){ const a=D.almacen.find(x=>x.id===aid); if(!a) return;
   if(!navigator.onLine){ toast('Para identificar un producto necesitas cobertura'); return; }
   $('#frm').oninput=null; $('#frm').onchange=null; $('#frm').onsubmit=e=>e.preventDefault();
-  $('#frm').innerHTML=`<h3>Buscando «${esc(a.nombre)}»…</h3><p class="mut">Miro la ficha del fabricante y el registro de fitosanitarios. Tarda entre 15 y 50 segundos.</p><div class="bar"><i style="width:100%;animation:none"></i></div>`;
+  $('#frm').innerHTML=`<h3>Buscando «${esc(a.nombre)}»…</h3><p class="mut">Miro la ficha del fabricante y el registro de fitosanitarios. Si no encuentra la dosis a la primera, busca otra vez: puede tardar hasta 2 minutos.</p><div class="bar"><i style="width:100%;animation:none"></i></div>`;
   if(!$('#dlg').open) $('#dlg').showModal();
   try{ const l=D.factura_lineas.find(x=>(x.nombre_comun||'')===a.nombre||(x.producto||'')===a.nombre), f=l&&D.facturas.find(x=>x.id===l.factura_id);
     const {data:res,error}=await sb.functions.invoke('ficha-producto',{body:{producto:{nombre:a.nombre,factura:l?.producto||null,tipo:a.tipo,num_registro:a.num_registro||null,notas:a.notas||null,proveedor:f?.proveedor||null}}});
@@ -4323,7 +4324,7 @@ function revisarFicha(a,d){ if(!a) return; d=d||{}; const ma=(d.materias_activas
     ${d.autorizado_olivo===false?`<p class="aviso bad">Según el registro, <b>no está autorizado en olivo</b>. Compruébalo antes de usarlo.</p>`:''}
     <label>No mezclar con (uno por línea)<textarea name="nomz" rows="2">${esc((mz.no_mezclar_con||[]).join('\n'))}</textarea></label>
     <label>Precauciones al mezclar (una por línea)<textarea name="prec" rows="2">${esc([...(mz.precauciones||[]),d.ph?`pH: ${d.ph}`:''].filter(Boolean).join('\n'))}</textarea></label>
-    ${d.dosis_olivo&&(d.dosis_olivo.min||d.dosis_olivo.max)?`<p class="mut">Dosis en olivo según lo encontrado: ${d.dosis_olivo.min?num(d.dosis_olivo.min):''}${d.dosis_olivo.max&&d.dosis_olivo.max!==d.dosis_olivo.min?'–'+num(d.dosis_olivo.max):''} ${esc(d.dosis_olivo.unidad||'')}${d.plazo_seguridad_dias?` · plazo de seguridad ${d.plazo_seguridad_dias} días`:''}${d.registro?` · registro ${esc(d.registro)}`:''}. ${!(a.etiqueta_dosis>0)?'Se apunta como dosis de la etiqueta.':''}</p>`:''}
+    ${d.dosis_olivo&&(d.dosis_olivo.min||d.dosis_olivo.max)?`<p class="mut">Dosis en olivo según lo encontrado: <b>${d.dosis_olivo.min?num(d.dosis_olivo.min):''}${d.dosis_olivo.max&&d.dosis_olivo.max!==d.dosis_olivo.min?'–'+num(d.dosis_olivo.max):''} ${esc(d.dosis_olivo.unidad||'')}</b>${d.dosis_olivo.texto?` («${esc(d.dosis_olivo.texto)}»)`:''}${d.dosis_olivo.caldo_lha?` · caldo ${num(d.dosis_olivo.caldo_lha)} l/ha`:''}${d.plazo_seguridad_dias?` · plazo de seguridad ${d.plazo_seguridad_dias} días`:''}${d.registro?` · registro ${esc(d.registro)}`:''}. ${!(a.etiqueta_dosis>0)?'Se apunta como dosis de la etiqueta.':''}</p>`:''}
     ${(d.fuentes||[]).length?`<details><summary class="mut">Dónde lo he mirado</summary>${d.fuentes.map(f=>`<div><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.titulo||f.url)}</a></div>`).join('')}</details>`:''}
     <div class="row acciones" style="justify-content:flex-end"><button type="button" class="btn sec" onclick="$('#dlg').close()">Cancelar</button><button class="btn" id="fOk">Es correcto, guardar</button></div>`;
   const F=$('#frm'); activarChips(F);
