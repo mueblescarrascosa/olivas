@@ -183,6 +183,17 @@ html.grande nav button{font-size:13.5px;min-height:64px}
 html.grande .aviso{font-size:16px}
 html.grande .apuntar.tri button{font-size:14.5px}
 #toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#222;color:#fff;padding:8px 14px;border-radius:8px;z-index:20;font-size:14px}
+.calg{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:6px 0 4px}
+.calg .cd{border:1px solid var(--line);border-radius:7px;min-height:46px;padding:3px 2px;text-align:center;font:inherit;font-size:13px;background:var(--card);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px}
+.calg .cd.v{border:0;background:none;cursor:default}.calg .cd.fut{opacity:.45}
+.calg .cd.hay{background:color-mix(in srgb,var(--olv2) 14%,var(--card))}
+.calg .cd.hoy{outline:2px solid var(--olv);outline-offset:-2px;font-weight:700}
+.calg .cd.sel{background:var(--olv);color:#fff}
+.calg .ic{font-size:12px;line-height:1.1;letter-spacing:-1px}
+.calg .ds{font-size:11px;color:var(--mut);text-align:center;padding:2px 0}
+.calh{display:flex;align-items:center;gap:8px}.calh b{flex:1;text-align:center;font-size:17px}
+.cali{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}.cali>span:first-child{font-size:18px;width:24px;text-align:center}
+.cali .t{flex:1}.cali .n{text-align:right;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -216,8 +227,8 @@ html.grande .apuntar.tri button{font-size:14.5px}
 // Letra grande salvo que se haya elegido la normal en Ajustes (se guarda en este móvil)
 try{ document.documentElement.classList.toggle('grande', localStorage.getItem('olv_letra')!=='normal'); }catch(e){ document.documentElement.classList.add('grande'); }
 function ponerLetra(k,el){ try{ localStorage.setItem('olv_letra',k); }catch(e){} document.documentElement.classList.toggle('grande',k!=='normal'); el.parentNode.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===el)); }
-const VERSION = '3.60';
-const VERSION_FECHA = '2 dic 2026';
+const VERSION = '3.61';
+const VERSION_FECHA = '17 dic 2026';
 const CREDITOS = `Olivas v${VERSION} (${VERSION_FECHA}) · © 2026 Alfonso Carrascosa Martínez · Hecha con Claude (Anthropic)`;
 const SUPA_URL = 'https://kseyndjbmkaflpoqitsj.supabase.co';
 const SUPA_KEY = 'sb_publishable_CbwajQX7DgAoK3fV6GVU5g_18CWeqMG';
@@ -1899,7 +1910,7 @@ function proxVentana(meses, f=hoy()){ for(let k=1;k<=1;k++){ const d=new Date(f)
 function eventos(){
   const ev=[];
   // la recogida parada por ahora también cuenta como recogida hecha (para el cobre de las heridas)
-  D.labores.filter(l=>l.estado==='hecha'||(l.labor==='recogida'&&l.estado==='parada')).forEach(l=>ev.push({fecha:l.fecha,finca:l.finca_id,cod:l.labor,txt:''}));
+  D.labores.filter(l=>l.estado==='hecha'||(l.labor==='recogida'&&l.estado==='parada')).forEach(l=>ev.push(l.labor==='recogida'||LABORES.some(x=>x.id===l.labor)||(AJ.labores_propias||[]).some(x=>x.id===l.labor)?{fecha:l.fecha,finca:l.finca_id,cod:l.labor,txt:''}:{fecha:l.fecha,finca:l.finca_id,txt:`${l.labor} ${l.notas||''}`.toLowerCase(),tipo:'tarea'}));
   D.jornales.forEach(j=>ev.push({fecha:j.fecha,finca:j.finca_id,txt:(j.tarea||'').toLowerCase(),tipo:'jornal'}));
   D.servicios.filter(x=>Number(x.kilos)>0).forEach(x=>ev.push({fecha:x.fecha,finca:x.finca_id,txt:'recogida',tipo:'jornal'}));
   // una pesada en la almazara también es recogida en marcha en esa finca
@@ -3706,6 +3717,7 @@ function vInicio(){
   ${debesHtml}
   ${resumenHoy()}
   ${htmlWidgets()}
+  ${htmlCalendario()}
   <div class="cols2"><div class="card"><h2>Avisos</h2><div id="avMeteo"></div>${avHtml}</div>
   </div>
   <div id="raifBox"></div>
@@ -4910,6 +4922,72 @@ function htmlWidgets(){
   const w=WIDGETS.filter(([k])=>visto('inicio:'+k)); if(!w.length) return '';
   return `<div id="wAbono"></div><div class="wid">${w.map(([k,t,fn])=>`<div class="wg ${k==='w_aceite'?'ancho':''}" id="${k}" onclick="${fn}"><div class="wt"><span>${t}</span></div><div class="wv mut" style="font-size:14px;font-weight:400">…</div></div>`).join('')}</div>`;
 }
+// ===== Calendario de lo hecho (widget de Inicio) =====
+function nomLabor(id){ const L=laboresActivas().find(x=>x.id===id)||LABORES.find(x=>x.id===id); return L?L.nombre:id; }
+// Todo lo hecho un día: icono, texto, coste y qué abrir al tocarlo
+function hechoDia(f){ const out=[], fin=id=>id?' · '+esc(fincaNom(id)):'';
+  D.labores.filter(l=>l.estado==='hecha'&&l.fecha===f&&l.labor!=='recogida').forEach(l=>out.push({ic:'✅',t:`${esc(nomLabor(l.labor))}${fin(l.finca_id)}`,s:l.notas?esc(l.notas):'',x:`<a href="#" onclick="event.preventDefault();deshacerLabor('${l.id}')">quitar</a>`}));
+  D.aplicaciones.filter(a=>a.fecha===f).forEach(a=>{ const ts=D.tratamientos.filter(t=>t.aplicacion_id===a.id), c=ts.reduce((s,t)=>s+(costeEchado(t)||0),0);
+    out.push({ic:'💧',t:`Curación${fin(a.finca_id||ts[0]?.finca_id)}`,s:esc(ts.map(t=>t.producto).join(' + ')),e:c,fn:`abrirAplicacion(D.aplicaciones.find(x=>x.id==='${a.id}'))`}); });
+  D.tratamientos.filter(t=>!t.aplicacion_id&&t.fecha===f).forEach(t=>out.push({ic:'💧',t:`${esc(t.producto||'Tratamiento')}${fin(t.finca_id)}`,s:esc(t.motivo||''),e:costeEchado(t),ed:`tratamientos:${t.id}`}));
+  const J={}; D.jornales.filter(j=>j.fecha===f).forEach(j=>{ const k=(j.tarea||'Jornada')+'|'+(j.finca_id||''); const g=J[k]=J[k]||{tarea:j.tarea||'Jornada',fid:j.finca_id,n:0,e:0}; g.n++; g.e+=Number(j.importe)||0; });
+  Object.values(J).forEach(g=>out.push({ic:'👷',t:`${esc(g.tarea)}${fin(g.fid)}`,s:`${g.n} ${g.n===1?'persona':'personas'}`,e:g.e,fn:"SUB.jornales='libreta';ir('jornales')"}));
+  D.tareas.filter(t=>t.hecha&&(t.hecha_fecha||t.fecha)===f).forEach(t=>out.push({ic:'☑️',t:`${esc(t.titulo)}${fin(t.finca_id)}`,s:'tarea hecha',fn:`abrirTarea('${t.id}')`}));
+  D.riegos.filter(r=>r.fecha===f||(r.fecha_fin&&r.fecha<=f&&r.fecha_fin>=f)).forEach(r=>out.push({ic:'🚿',t:`Riego${fin(r.finca_id)}`,s:r.horas?num(r.horas,1)+' h':'',ed:`riegos:${r.id}`}));
+  const P=D.pesadas.filter(p=>p.fecha===f); if(P.length) out.push({ic:'⚖️',t:`${num(P.reduce((a,p)=>a+(Number(p.kilos)||0),0))} kg a la almazara`,s:[...new Set(P.map(p=>fincaNom(p.finca_id)))].map(esc).join(', '),fn:"SUB.cuentas='cosecha';ir('cuentas')"});
+  D.gastos.filter(g=>g.fecha===f).forEach(g=>out.push({ic:'💶',t:`${esc(g.concepto||g.categoria)}${fin(g.finca_id)}`,s:esc(g.categoria),e:Number(g.importe),ed:`gastos:${g.id}`}));
+  return out; }
+function htmlCalendario(){
+  const h=hoy(), mes=SUB.calMes||h.slice(0,7), [y,m]=mes.split('-').map(Number), sel=SUB.calDia||(mes===h.slice(0,7)?h:null);
+  const n=new Date(y,m,0).getDate(), hueco=(new Date(y,m-1,1).getDay()+6)%7;
+  let cel=['L','M','X','J','V','S','D'].map(d=>`<div class="ds">${d}</div>`).join('')+'<div class="cd v"></div>'.repeat(hueco);
+  for(let d=1;d<=n;d++){ const f=`${mes}-${String(d).padStart(2,'0')}`, it=f<=h?hechoDia(f):[], ics=[...new Set(it.map(x=>x.ic))];
+    cel+=`<button type="button" class="cd${it.length?' hay':''}${f===h?' hoy':''}${f===sel?' sel':''}${f>h?' fut':''}" onclick="SUB.calDia='${f}';render()">${d}<span class="ic">${ics.slice(0,3).join('')}${ics.length>3?'…':''}</span></button>`; }
+  const mv=k=>{ const d=new Date(y,m-1+k,1); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; };
+  let dia='';
+  if(sel){ const it=hechoDia(sel), tot=it.reduce((a,x)=>a+(Number(x.e)||0),0);
+    dia=`<h3 style="margin:10px 0 2px">${cuando(sel)===fFecha(sel)?fFecha(sel):cuando(sel)+' ('+fFecha(sel)+')'}${tot>0.004?` · <span class="mut">${eur(tot)}</span>`:''}</h3>
+    ${it.length?it.map(x=>`<div class="cali ${x.fn||x.ed?'click':''}" ${x.ed?`data-ed="${x.ed}"`:x.fn?`onclick="${x.fn}"`:''}><span>${x.ic}</span><div class="t">${x.t}${x.s?`<div class="mut">${x.s}</div>`:''}</div><div class="n">${x.e>0.004?eur(x.e):''}${x.x?`<div>${x.x}</div>`:''}</div></div>`).join(''):'<p class="mut">Nada apuntado este día.</p>'}
+    ${sel<=h?`<button class="btn" style="width:100%;margin-top:8px" onclick="abrirLaborHecha('${sel}')">+ Apuntar algo hecho este día</button>`:''}`; }
+  return `<div class="card"><div class="calh"><button class="btn sec sm" onclick="SUB.calMes='${mv(-1)}';SUB.calDia=null;render()" aria-label="Mes anterior">‹</button><b>📅 ${MESES_L[m][0].toUpperCase()+MESES_L[m].slice(1)} ${y}</b><button class="btn sec sm" onclick="SUB.calMes='${mv(1)}';SUB.calDia=null;render()" aria-label="Mes siguiente">›</button></div>
+    <div class="calg">${cel}</div><p class="mut" style="margin:2px 0 0;font-size:12px">✅ labor · 💧 curación · 👷 jornada · 🚿 riego · ⚖️ pesada · 💶 gasto. Toca un día.</p>${dia}</div>`; }
+// Apuntar una labor ya hecha, el día que fue, con lo que costó
+function catDeLabor(id){ const fam=(LABORES.find(x=>x.id===id)||{}).fam; return {herbicida:'Fitosanitarios',cobre:'Fitosanitarios',foliar:'Abonos',abonado:'Abonos',mosca:'Fitosanitarios',atomizador:'Mantenimiento maquinaria',riego:'Averías y reparaciones'}[fam]||'Otros'; }
+function abrirLaborHecha(fecha){
+  const labs=laboresActivas().filter(L=>!L.especial&&L.id!=='recogida'), fs=D.fincas.filter(f=>f.activa);
+  $('#frm').oninput=null; $('#frm').onchange=null;
+  $('#frm').innerHTML=`<h3>Apuntar algo hecho</h3>
+    <span class="clab">¿Qué hiciste?</span><div class="chips" data-chips="lab">${labs.map(L=>`<button type="button" class="chip" data-val="${L.id}">${esc(L.nombre)}</button>`).join('')}<button type="button" class="chip on" data-val="_otra">Otra cosa</button></div><input type="hidden" name="lab" value="_otra">
+    <label id="lOtra">Escribe qué<input name="otra" autocomplete="off" placeholder="p. ej. Curar el suelo"></label>
+    <label>Fecha<input type="date" name="fecha" value="${fecha||hoy()}" max="${hoy()}" required></label>
+    <span class="clab">¿Dónde?</span><div class="chips" data-multi="fincas">${fs.map(f=>`<button type="button" class="chip ${fs.length===1?'on':''}" data-val="${f.id}">${esc(f.nombre)}</button>`).join('')}</div><input type="hidden" name="fincas" value="${fs.length===1?fs[0].id:''}">
+    <label>¿Cuánto gastaste? (€, opcional)<input name="importe" inputmode="decimal" autocomplete="off" class="big" placeholder="0"></label>
+    <div id="lCat" class="hidden"><span class="clab">¿De qué fue el gasto?</span><div class="chips" data-chips="cat">${AJ.cats.map(c=>`<button type="button" class="chip" data-val="${esc(c)}">${esc(c)}</button>`).join('')}</div><input type="hidden" name="cat" value=""></div>
+    <label>Notas (qué echaste, cuánto, quién…)<input name="notas" autocomplete="off"></label>
+    <p class="mut">Si echaste productos del almacén, mejor apúntalo como <a href="#" onclick="event.preventDefault();$('#dlg').close();abrirAplicacion()">curación</a>: descuenta el almacén y va al cuaderno de campo.</p>
+    <div class="row acciones" style="justify-content:flex-end"><button type="button" class="btn sec" onclick="$('#dlg').close()">Cancelar</button><button class="btn" id="fOk">Guardar</button></div>`;
+  const F=$('#frm'); activarChips(F);
+  const ponCat=c=>{ F.cat.value=c; F.querySelectorAll('[data-chips=cat] .chip').forEach(b=>b.classList.toggle('on',b.dataset.val===c)); };
+  ponCat(catDeLabor(F.lab.value));
+  F.lab.addEventListener('change',()=>{ $('#lOtra').classList.toggle('hidden',F.lab.value!=='_otra'); ponCat(catDeLabor(F.lab.value)); });
+  F.otra.addEventListener('input',()=>{ const t=F.otra.value.toLowerCase(); ponCat(/abon|fertil/.test(t)?'Abonos':/cur|herbic|trat|cobre|insect|mosca|glifos/.test(t)?'Fitosanitarios':/gasoil|gasóleo/.test(t)?'Gasoil / gasolina':/repar|aver/.test(t)?'Averías y reparaciones':'Otros'); });
+  F.importe.addEventListener('input',()=>$('#lCat').classList.toggle('hidden',!(parseFloat(F.importe.value.replace(',','.'))>0)));
+  F.onsubmit=async e=>{ e.preventDefault();
+    const lab=F.lab.value==='_otra'?F.otra.value.trim():F.lab.value; if(!lab){ toast('Escribe qué hiciste'); return; }
+    const fids=F.fincas.value?F.fincas.value.split(','):[]; if(!fids.length&&fs.length>1){ toast('Elige al menos una finca'); return; }
+    const fecha=F.fecha.value||hoy(), imp=cent(parseFloat(F.importe.value.replace(',','.'))||0), notas=F.notas.value.trim()||null, nom=nomLabor(lab);
+    $('#fOk').disabled=true;
+    const r=await insertar('labores',(fids.length?fids:[null]).map(fid=>({labor:lab,finca_id:fid,estado:'hecha',fecha,...(notas?{notas}:{})})));
+    if(!r.ok){ $('#fOk').disabled=false; toast('Error: '+motivoError(r.error)); return; }
+    let rg=null;
+    if(imp>0){ // el gasto se reparte entre las fincas elegidas según sus olivos
+      const sel=fids.map(id=>D.fincas.find(f=>f.id===id)).filter(Boolean), ol=sel.reduce((a,f)=>a+(Number(f.olivos)||0),0);
+      let resto=imp; const filas=(sel.length?sel:[null]).map((f,i,a)=>{ const v=i===a.length-1?cent(resto):cent(imp*(ol?(Number(f.olivos)||0)/ol:1/a.length)); resto-=v; return {fecha,importe:v,categoria:F.cat.value||'Otros',concepto:nom,finca_id:f?f.id:null,...(notas?{notas}:{})}; });
+      rg=await insertar('gastos',filas); if(!rg.ok) toast('La labor se guardó, pero el gasto no: '+motivoError(rg.error)); }
+    $('#dlg').close(); SUB.calMes=fecha.slice(0,7); SUB.calDia=fecha;
+    if(!r.offline) await Promise.all([cargar('labores'),rg&&rg.ok&&!rg.offline?cargar('gastos'):null]); render();
+    toast(`Apuntado: ${nom}${imp>0?' · '+eur(imp):''}`, r.offline?null:async()=>{ await sb.from('olv_labores').delete().in('id',r.filas.map(f=>f.id)); if(rg&&rg.ok) await sb.from('olv_gastos').delete().in('id',rg.filas.map(f=>f.id)); await Promise.all([cargar('labores'),cargar('gastos')]); render(); }); };
+  $('#dlg').showModal(); }
 function proximaCita(){
   const h=hoy(), y=+h.slice(0,4), l=[];
   D.reuniones.filter(r=>!r.hecha&&r.fecha>=h).forEach(r=>l.push({f:r.fecha+(r.hora||''),fecha:r.fecha,t:r.titulo,s:`${r.hora||''}${r.lugar?' · '+r.lugar:''}`,fn:"SUB.campo='reun';ir('campo')"}));
