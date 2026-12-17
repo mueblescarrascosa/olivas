@@ -227,7 +227,7 @@ html.grande .apuntar.tri button{font-size:14.5px}
 // Letra grande salvo que se haya elegido la normal en Ajustes (se guarda en este móvil)
 try{ document.documentElement.classList.toggle('grande', localStorage.getItem('olv_letra')!=='normal'); }catch(e){ document.documentElement.classList.add('grande'); }
 function ponerLetra(k,el){ try{ localStorage.setItem('olv_letra',k); }catch(e){} document.documentElement.classList.toggle('grande',k!=='normal'); el.parentNode.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===el)); }
-const VERSION = '3.68';
+const VERSION = '3.69';
 const VERSION_FECHA = '17 dic 2026';
 const CREDITOS = `Olivas v${VERSION} (${VERSION_FECHA}) · © 2026 Alfonso Carrascosa Martínez · Hecha con Claude (Anthropic)`;
 const SUPA_URL = 'https://kseyndjbmkaflpoqitsj.supabase.co';
@@ -4365,7 +4365,7 @@ function revisarFicha(a,d){ if(!a) return; d=d||{}; const ma=(d.materias_activas
   const F=$('#frm'); activarChips(F); F.querySelectorAll('[data-cand]').forEach(b=>b.onclick=()=>identificarProducto(a.id,b.dataset.cand));
   F.onsubmit=async e=>{ e.preventDefault(); const lin=t=>t.split('\n').map(x=>x.trim()).filter(Boolean);
     const fi={nombre_comercial:F.nombre_comercial.value.trim()||null, tipo:F.tipo.value||null, ma:F.ma.value.trim()||null, formulacion:F.formulacion.value.trim().toUpperCase()||null, fabricante:F.fabricante.value.trim()||null, estado:F.estado.value||null, para_que:F.para_que.value.trim()||null,
-      no_mezclar:lin(F.nomz.value), precauciones:lin(F.prec.value), plazo:d.plazo_seguridad_dias||null, registro:d.registro||null, fuentes:d.fuentes||[], fecha:hoy(), confirmada:true,
+      no_mezclar:lin(F.nomz.value), precauciones:lin(F.prec.value), almacenamiento:d.almacenamiento||null, plazo:d.plazo_seguridad_dias||null, registro:d.registro||null, fuentes:d.fuentes||[], fecha:hoy(), confirmada:true,
       envase:F.envase.value.trim()||null, reentrada:pn(F.reentrada.value)||null, tmax:pn(F.tmax.value)||null, registro_caduca:F.regcad.value||null, autorizado_olivo:d.autorizado_olivo??null};
     // lo que falte en el producto, de la ficha: dosis de la etiqueta, registro y litros o kilos
     const u={ficha:fi}, dz=d.dosis_olivo; if(dz&&!(a.etiqueta_dosis>0)&&(dz.min||dz.max)&&['g/100L','cc/100L','%','kg/ha','l/ha'].includes(dz.unidad)){ u.etiqueta_dosis=dz.min||dz.max; if(dz.max&&dz.min&&dz.max>dz.min) u.etiqueta_dosis_max=dz.max; u.etiqueta_ud=dz.unidad; }
@@ -4378,7 +4378,8 @@ function revisarFicha(a,d){ if(!a) return; d=d||{}; const ma=(d.materias_activas
     await cargar('almacen',[a.id]);
     $('#dlg').close(); render(); toast(`Ficha de ${a.nombre} guardada`); };
   if(!$('#dlg').open) $('#dlg').showModal(); }
-function htmlFicha(a){ const f=fichaDe(a);
+function htmlFicha(a){ return htmlFicha0(a)+htmlGuardar(a); }
+function htmlFicha0(a){ const f=fichaDe(a);
   if(!f) return `<div class="card"><h2>¿Qué es?</h2><p class="mut">Aún no está identificado: el técnico solo sabe el nombre. Lo busco en internet (fabricante, registro de fitosanitarios) y tú lo confirmas.</p><button class="btn sm" onclick="identificarProducto('${a.id}')">🔎 Identificar</button> <button class="btn sec sm" onclick="revisarFicha(D.almacen.find(x=>x.id==='${a.id}'),{})">Escribirlo yo</button></div>`;
   return `<div class="card"><h2>¿Qué es?<span class="sp"></span><button class="btn sec sm" onclick="revisarFicha(D.almacen.find(x=>x.id==='${a.id}'),fichaAEdit(fichaDe(D.almacen.find(x=>x.id==='${a.id}'))))">Corregir</button></h2>
     <p><b>${esc(f.tipo||'—')}</b>${f.ma?` · ${esc(f.ma)}`:''}${f.formulacion?` · ${esc(f.formulacion)}`:''}${f.estado?` · ${esc(f.estado)}`:''}</p>${f.para_que?`<p class="mut">${esc(f.para_que)}</p>`:''}
@@ -4386,7 +4387,7 @@ function htmlFicha(a){ const f=fichaDe(a);
     ${[f.envase?`envase de ${esc(f.envase)}`:'',f.reentrada?`reentrada ${num(f.reentrada)} h`:'',f.tmax?`no aplicar con más de ${num(f.tmax)} °C`:'',f.plazo?`plazo de seguridad ${num(f.plazo)} días`:''].filter(Boolean).length?`<p class="mut">${[f.envase?`envase de ${esc(f.envase)}`:'',f.reentrada?`reentrada ${num(f.reentrada)} h`:'',f.tmax?`no aplicar con más de ${num(f.tmax)} °C`:'',f.plazo?`plazo de seguridad ${num(f.plazo)} días`:''].filter(Boolean).join(' · ')}</p>`:''}
     ${f.autorizado_olivo===false?'<p class="aviso bad">Según el registro, no está autorizado en olivo.</p>':f.registro_caduca?`<p class="${f.registro_caduca<addDias(hoy(),90)?'neg':'mut'}">Su autorización caduca el ${fFecha(f.registro_caduca)}</p>`:''}
     <p class="mut" style="font-size:12px">${f.fabricante?esc(f.fabricante)+' · ':''}confirmado el ${fFecha(f.fecha)}${f.fuentes?.length?` · <a href="${esc(f.fuentes[0].url)}" target="_blank" rel="noopener">fuente</a>`:''} · <a href="#" onclick="event.preventDefault();identificarProducto('${a.id}')">volver a buscar</a></p></div>`; }
-const fichaAEdit=f=>f?{nombre_comercial:f.nombre_comercial,tipo:f.tipo,materias_activas:f.ma?[{nombre:f.ma}]:[],formulacion:f.formulacion,fabricante:f.fabricante,estado:f.estado,para_que:f.para_que,mezclas:{no_mezclar_con:f.no_mezclar,precauciones:f.precauciones},plazo_seguridad_dias:f.plazo,registro:f.registro,fuentes:f.fuentes,envase:f.envase,reentrada_horas:f.reentrada,temperatura_max:f.tmax,registro_caduca:f.registro_caduca,autorizado_olivo:f.autorizado_olivo}:{};
+const fichaAEdit=f=>f?{nombre_comercial:f.nombre_comercial,tipo:f.tipo,materias_activas:f.ma?[{nombre:f.ma}]:[],formulacion:f.formulacion,fabricante:f.fabricante,estado:f.estado,para_que:f.para_que,mezclas:{no_mezclar_con:f.no_mezclar,precauciones:f.precauciones},plazo_seguridad_dias:f.plazo,registro:f.registro,fuentes:f.fuentes,envase:f.envase,reentrada_horas:f.reentrada,temperatura_max:f.tmax,registro_caduca:f.registro_caduca,autorizado_olivo:f.autorizado_olivo,almacenamiento:f.almacenamiento}:{};
 // Precio por kg o litro de un producto del almacén, de su última factura
 function precioAlm(a){ if(!a) return null; const L=D.factura_lineas.filter(l=>buscaAlm(l.nombre_comun||l.producto,true)?.id===a.id).map(l=>({l,f:D.facturas.find(x=>x.id===l.factura_id)})).filter(x=>x.f).sort((x,y)=>y.f.fecha.localeCompare(x.f.fecha));
   for(const x of L){ const p=precioBase(x.l,a.unidad||'l',x.f); if(p>0) return p; } return null; }
@@ -4409,10 +4410,37 @@ function infoProd(nombre){ const a=buscaAlm(nombre), f=fichaDe(a), t=`${nombre} 
   if(/abono foliar|corrector de carencias|bioestimulante/.test(tipo)||/foliar|potas|boro|8-4-40/.test(t)) c.add('foliar');
   const estado=f?.estado||(udDeNombre(`${nombre} ${a?.notas||''}`)==='kg'?'sólido':udDeNombre(`${nombre} ${a?.notas||''}`)==='l'?'líquido':(a?.unidad==='kg'?'sólido':a?.unidad==='l'?'líquido':''));
   return {nombre, a, f, form, tipo, c, estado}; }
+// Materias activas de un producto (de su ficha o de la línea «Materia activa:» de sus notas), sin acentos: para ver si dos llevan lo mismo
+const GEN_MA=/^(oxido|hidroxido|oxicloruro|sulfato|sal|acido|caldo)$/;
+function materiasDe(a,f){ const txt=f?.ma||((/materia activa:\s*([^\n]+)/i.exec(a?.notas||'')||[])[1])||'';
+  return [...new Set(txt.split(/,(?!\d)|[+;]/).filter(x=>/%|g\/l|g\/kg/i.test(x)).map(x=>{ const w=x.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\(.*?\)/g,' ').split(/[^a-z0-9-]+/).filter(Boolean);
+    const i=w.findIndex(y=>/^\d/.test(y)), ws=(i<0?w:w.slice(0,i)).filter(y=>y.length>=3); if(!ws.length) return '';
+    return GEN_MA.test(ws[0])&&ws[1]?ws[0]+' '+ws[1]:ws[0]; }).filter(x=>x.length>=4))]; }
+const esFito=p=>/fungicida|insecticida|herbicida|acaricida|nematicida/i.test(`${p.tipo||''} ${p.a?.tipo||''}`);
+// Cómo guardar un producto: lo que diga su ficha y lo de siempre según lo que sea (líquido, polvo, herbicida, abono…)
+function consejosGuardar(a){ const f=fichaDe(a), tipo=`${f?.tipo||''} ${a?.tipo||''}`.toLowerCase(), form=(f?.formulacion||'').toUpperCase(), liq=(f?.estado||'')==='líquido'||a?.unidad==='l', abono=/abono|corrector|bioestimul|amino/.test(tipo), L=[];
+  if(f?.almacenamiento) L.push(`<b>La etiqueta:</b> ${esc(f.almacenamiento)}`);
+  if(abono) L.push('Aparte de los fitosanitarios, en sitio seco y sobre un palé: cogen humedad y se apelmazan.');
+  else L.push('Bajo llave, en un sitio seco, fresco y ventilado, sin sol directo. Lejos de niños, animales, comida y piensos.');
+  L.push('Siempre en su envase original, bien cerrado y con la etiqueta (no lo pases a botellas de agua ni de refresco).');
+  if(/herbicida/.test(tipo)) L.push('Los herbicidas, en una balda aparte de insecticidas, cobres y abonos: un resto de herbicida en la cuba o la mochila quema el olivo.');
+  if(liq) L.push('Las garrafas, de pie y sobre una bandeja o cubeta que recoja lo que gotee. Que no se hielen en invierno: con frío se cortan y se estropean.');
+  else L.push('Los sacos y bolsas, en alto (sobre un palé) y lejos de la humedad. La bolsa empezada, cerrada con una pinza o cinta.');
+  if(form==='EC'||/aceite|parafin/.test(tipo)) L.push('Lleva disolventes y arde: lejos de chispas, fuego, la radial y el gasoil.');
+  if(/amonic|amónic/.test(`${a?.nombre||''} ${f?.ma||''}`.toLowerCase())) L.push('Lejos de la cal y del cemento: juntos sueltan amoniaco.');
+  if(!abono) L.push('Lo abierto dura menos: mejor gastarlo en la campaña. Si ves grumos, posos que no se deshacen o que se ha separado, no lo uses.');
+  return L; }
+function htmlGuardar(a){ return `<details class="card"><summary style="cursor:pointer"><b>📦 Cómo guardarlo</b></summary><ul style="margin:6px 0 0 18px;padding:0">${consejosGuardar(a).map(x=>`<li style="margin-bottom:4px">${x}</li>`).join('')}</ul></details>`; }
 // Orden de echarlos a la cuba (de lo que más cuesta disolver a lo que menos) y lo que no conviene juntar. Orientativo: manda la etiqueta
 function analizarMezcla(nombres){ const P=nombres.filter(Boolean).map(infoProd), av=[], hay=k=>P.filter(p=>p.c.has(k));
   const paso=p=>p.c.has('acido')?0:p.c.has('mojante')||p.c.has('aceite')?9:/^(SG|SP)$/.test(p.form)?1:p.form==='WP'?2:/^(WG|WDG|DF|GR)$/.test(p.form)?3:/^(SC|CS)$/.test(p.form)?4:/^(SE|EW|OD)$/.test(p.form)?5:p.form==='EC'?6:p.form==='SL'?7:p.c.has('foliar')?(p.estado==='sólido'?1:8):p.estado==='sólido'?3:7;
   const cu=hay('cobre');
+  // dos productos que llevan la misma materia activa: se suma la dosis
+  const porMa={}; P.filter(esFito).forEach(p=>materiasDe(p.a,p.f).forEach(m=>{ (porMa[m]=porMa[m]||[]).push(p); }));
+  const yaDup=new Set(); Object.entries(porMa).filter(([,l])=>l.length>1).forEach(([m,l])=>{ const k=l.map(p=>p.nombre).sort().join('|'); const ms=Object.entries(porMa).filter(([,l2])=>l2.map(p=>p.nombre).sort().join('|')===k).map(([m2])=>m2);
+    if(yaDup.has(k)) return; yaDup.add(k);
+    av.push({c:'bad',t:`<b>${l.map(p=>esc(p.nombre)).join('</b> y <b>')}</b> llevan lo mismo (${ms.map(esc).join(', ')}): si echas los dos, sumas la dosis${l.every(p=>materiasDe(p.a,p.f).length===ms.length)?' y es como echar el doble de uno. Usa solo uno':'. Baja la de cada uno para no pasar el máximo de la etiqueta'}.`}); });
+  if(cu.length>1&&!Object.keys(porMa).some(m=>porMa[m].length>1&&porMa[m].every(p=>p.c.has('cobre')))) av.push({c:'bad',t:`<b>${cu.map(p=>esc(p.nombre)).join('</b> y <b>')}</b> son los dos cobre: se suma el cobre y puede quemar. Usa solo uno.`});
   if(cu.length&&hay('acido').length) av.push({c:'bad',t:`<b>${hay('acido').map(p=>esc(p.nombre)).join(', ')}</b> baja el pH: con <b>${cu.map(p=>esc(p.nombre)).join(', ')}</b> el caldo ácido disuelve más cobre y puede quemar hoja y aceituna. No lo eches en esta cuba salvo que la etiqueta del cobre lo pida.`});
   if(cu.length&&hay('fosfito').length) av.push({c:'bad',t:`Cobre con fosfitos o fosetil: riesgo de quemaduras (fitotoxicidad). Mejor en pases separados.`});
   if(hay('aceite').length&&hay('azufre').length) av.push({c:'bad',t:`Aceite con azufre: quema. Deja al menos un mes entre uno y otro.`});
@@ -4526,6 +4554,13 @@ function vAlmacen(){
   ${eU.length?`<div class="card"><h2>¿En litros o en kilos?</h2><p class="mut">${eU.map(a=>esc(a.nombre)).join(', ')} ${eU.length===1?'está':'están'} en «unidades»: dime cómo vienen y se descontarán solos al curar.</p><button class="btn sm" onclick="preguntarEnvase()">Decírselo</button></div>`:''}
   ${mzOps.length>1?`<details class="card"><summary style="cursor:pointer"><b>🧪 ¿Se pueden mezclar?</b></summary><p class="mut">Toca los que quieras echar juntos.</p><div class="chips" id="mzSel">${mzOps.map(a=>`<button type="button" class="chip" data-mz="${esc(a.nombre)}" onclick="this.classList.toggle('on');$('#mzRes').innerHTML=htmlMezcla([...document.querySelectorAll('#mzSel .chip.on')].map(b=>b.dataset.mz))||'<p class=&quot;mut&quot;>Elige al menos dos.</p>'">${esc(a.nombre)}</button>`).join('')}</div><div id="mzRes"></div></details>`:''}
     ${lin.length?`<div class="card"><h2>De tus facturas</h2><p class="mut">Toca una línea para meterla en el almacén.</p><table>${lin.map(l=>`<tr class="click" onclick="lineaAlAlmacen('${l.id}')"><td>${esc(l.nombre_comun||l.producto)}<div class="mut">${esc(l.categoria||'')}</div></td><td class="n">${l.cantidad!=null?num(l.cantidad,2)+' '+esc(l.unidad||''):''}</td></tr>`).join('')}</table></div>`:''}
+    <details class="card"><summary style="cursor:pointer"><b>📦 Cómo guardar los productos</b></summary><ul style="margin:6px 0 0 18px;padding:0">
+      <li>Fitosanitarios en un cuarto o armario <b>bajo llave</b>, seco, fresco y ventilado, sin sol directo; nunca en la cocina, la despensa ni junto a piensos.</li>
+      <li>Por baldas: <b>herbicidas aparte</b>; insecticidas y fungicidas en otra; los <b>abonos</b> en otro sitio o al menos separados.</li>
+      <li>Los líquidos abajo, de pie y sobre una cubeta que recoja derrames; los sacos en alto, sobre palé.</li>
+      <li>Que no se hielen ni pasen de 35 °C. Lejos de fuego, chispas y gasoil (los EC arden).</li>
+      <li>Siempre en su envase y con la etiqueta. Ten a mano agua, jabón, guantes y el teléfono de Toxicología: <a href="tel:915620420">915 620 420</a>.</li>
+      <li>Toca cada producto para ver sus consejos.</li></ul></details>
     <div class="card"><h2>Envases vacíos (SIGFITO)</h2><p>${AJ.sigfito_ult?`Últimos llevados el <b>${fFecha(AJ.sigfito_ult)}</b>. `:'Aún no has apuntado ninguna entrega. '}${env?(AJ.sigfito_ult?`Desde entonces has apuntado ${env} ${env===1?'tratamiento':'tratamientos'}, así que tendrás envases.`:`Tienes ${env} ${env===1?'tratamiento apuntado':'tratamientos apuntados'}: guarda sus envases para llevarlos.`):''}</p>
     ${(()=>{ const V=envasesVacios().filter(x=>x.envases>0||!x.env); return V.length?`<ul style="margin:4px 0 8px 18px;padding:0">${V.map(x=>`<li>${esc(x.a.nombre)}: ${x.env?`<b>${x.envases} ${x.envases===1?'envase':'envases'}</b> <span class="mut">(${num(x.n,1)} ${esc(x.a.unidad||'')} echados, envases de ${num(x.env)})</span>`:`${num(x.n,1)} ${esc(x.a.unidad||'')} echados <span class="mut">(dime de cuánto es el envase en su ficha)</span>`}</li>`).join('')}</ul>`:''; })()}
     <p class="mut">Los envases vacíos de fitosanitarios se llevan a un punto SIGFITO (cooperativa o tienda) y te dan un justificante: guárdalo con el cuaderno.</p><button class="btn sec sm" onclick="AJ.sigfito_ult=hoy();guardarAjustes();render()">Los he llevado hoy</button></div>`;
