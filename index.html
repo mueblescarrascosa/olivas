@@ -227,7 +227,7 @@ html.grande .apuntar.tri button{font-size:14.5px}
 // Letra grande salvo que se haya elegido la normal en Ajustes (se guarda en este móvil)
 try{ document.documentElement.classList.toggle('grande', localStorage.getItem('olv_letra')!=='normal'); }catch(e){ document.documentElement.classList.add('grande'); }
 function ponerLetra(k,el){ try{ localStorage.setItem('olv_letra',k); }catch(e){} document.documentElement.classList.toggle('grande',k!=='normal'); el.parentNode.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===el)); }
-const VERSION = '3.64';
+const VERSION = '3.65';
 const VERSION_FECHA = '17 dic 2026';
 const CREDITOS = `Olivas v${VERSION} (${VERSION_FECHA}) · © 2026 Alfonso Carrascosa Martínez · Hecha con Claude (Anthropic)`;
 const SUPA_URL = 'https://kseyndjbmkaflpoqitsj.supabase.co';
@@ -2495,8 +2495,10 @@ function abrirAplicacion(apl=null, cubaId=null, pre=null){
         if(p){ cCuba+=pc.n*p; extra+=` · ≈ ${eur(pc.n*p)} por cuba`; } else sinPrecio++;
         if(a.cantidad!=null){ const q=Number(a.cantidad); extra+=tN>q+1e-9?` · <b class="neg">te faltan ${fCant({n:tN-q,u:pc.u})}</b> (tienes ${fCant({n:q,u:pc.u})})`:` · quedarán ${fCant({n:q-tN,u:pc.u})}`; } }
       else if(pc&&a) sinPrecio++;
-      el.innerHTML = pc ? `Por cuba: <b>${fCant(pc)}</b>${nc?` · en total: <b>${fCant({n:pc.n*nc,u:pc.u})}</b>`:''}${extra}` : (/ha$/.test(F[`du_${i}`].value)&&!lha?(herb?'Para dosis por hectárea pon arriba cuántos olivos haces con una cuba.':'Para dosis por hectárea pon en la finca sus hectáreas y cuántas cubas gastas.'):''); });
+      const conv=pc&&/^(kg|l)$/.test(pc.u)&&!/cuba$/.test(F[`du_${i}`].value);
+      el.innerHTML = pc ? `Por cuba: <b>${fCant(pc)}</b>${nc?` · en total: <b>${fCant({n:pc.n*nc,u:pc.u})}</b>`:''}${extra}${conv?` <button type="button" class="btn sec sm" data-acuba="${i}" style="margin-top:4px">Poner ${fCant(pc)} por cuba</button>`:''}` : (/ha$/.test(F[`du_${i}`].value)&&!lha?(herb?'Para dosis por hectárea pon arriba cuántos olivos haces con una cuba.':'Para dosis por hectárea pon en la finca sus hectáreas y cuántas cubas gastas.'):''); });
     $('#aRes').innerHTML = tot ? `Caldo: <b>${num(tot)} l</b>${ol?` · <b>${num(tot/ol,1)} l por olivo</b>`:''}${lha?` · ${num(lha)} l/ha${herb?' tratada':''}`:''}${cCuba?`<br>Productos: ≈ <b>${eur(cCuba)} por cuba</b>${nc?` · <b>${eur(cCuba*nc)}</b> en total`:''}${ol&&nc?` · ${eur(cCuba*nc/ol)} por olivo`:''}${sinPrecio?' <span class="mut">(sin contar los que no tienen precio en una factura)</span>':''}`:''}` : 'Pon la cuba y el nº de cubas para calcular.';
+    const nConv=F.querySelectorAll('[data-acuba]').length; if(nConv>1) $('#aRes').innerHTML+=`<br><button type="button" class="btn sm" id="aTodoCuba" style="margin-top:6px">Pasar todo a kg / l por cuba (${nConv})</button>`;
     if(reent.length) $('#aRes').innerHTML+=`<br>Después: <b>no entres sin protección en ${num(Math.max(...reent.map(x=>x[1])))} h</b> <span class="mut">(reentrada de ${reent.map(x=>esc(x[0])).join(', ')})</span>`;
     tiempoCurar();
     if(f&&!herb&&!(f.cubas_copa>0)&&tot) $('#aRes').innerHTML+=`<br><span class="mut">Pon en la finca cuántas cubas gastas y la próxima vez se rellena solo.</span>`;
@@ -2517,6 +2519,15 @@ function abrirAplicacion(apl=null, cubaId=null, pre=null){
   F.onchange=e=>{ const nm=e.target?.name||''; const m=/^pr_(\d+)$/.exec(nm); if(m) deAlm(+m[1]); if(nm==='motivo'&&!apl) equipoMotivo(); if(nm==='finca_id'||nm==='motivo'||nm==='maquina_id') ncFinca(); if(nm==='motivo') pintaProd();
     if(nm==='ol_suelo'){ const v=pn(F.ol_suelo.value); AJ.ol_cuba_suelo=v>0?v:null; guardarAjustes(true); ncFinca(); } calc(); };
   F.querySelectorAll('[data-nc]').forEach(b=>b.onclick=()=>{ ncTocado=true; F.n_cubas.value=b.dataset.nc; calc(); });
+  // pasar la dosis de la etiqueta (por ha, por 100 L o %) a lo que va en cada cuba
+  const aCuba=i=>{ const cuba=pn(F.cuba_l.value)||0, f=fincaSel(), herb=F.motivo.value==='Herbicida', olIn=pn(F.olivos.value), ol=olIn||f?.olivos||0, ha=f?.ha?(ol&&f.olivos?Number(f.ha)*ol/f.olivos:Number(f.ha)):null, frac=herb?fraccionTratada(f):1, tot=cuba*(pn(F.n_cubas.value)||0);
+    const lha=olIn&&ha&&tot?tot/(ha*frac):(f&&lhaFinca(f,herb))||(ha&&tot?tot/(ha*frac):null);
+    const nom=F[`pr_${i}`].value.trim(), pc=porCuba(pn(F[`dv_${i}`].value),F[`du_${i}`].value,cuba,lha,udAlm(nom)); if(!pc||!/^(kg|l)$/.test(pc.u)) return false;
+    const u=pc.u==='kg'?'kg/cuba':'l/cuba', v=Math.round(pc.n*(pc.n<1?1000:100))/(pc.n<1?1000:100);
+    F[`dv_${i}`].value=String(v).replace('.',','); F[`du_${i}`].value=u; F.querySelector(`[data-chips="du_${i}"]`)?.querySelectorAll('.chip').forEach(b=>b.classList.toggle('on',b.dataset.val===u)); return true; };
+  if(F._ac) F.removeEventListener('click',F._ac);
+  F._ac=e=>{ const b=e.target.closest('[data-acuba]'); if(b){ if(aCuba(+b.dataset.acuba)) calc(); return; }
+    if(e.target.closest('#aTodoCuba')){ let n=0; vivas().forEach(i=>{ if(F.querySelector(`[data-acuba="${i}"]`)&&aCuba(i)) n++; }); calc(); if(n) toast(`${n} ${n===1?'dosis pasada':'dosis pasadas'} a por cuba`); } }; F.addEventListener('click',F._ac);
   ncFinca();
   const quitar=()=>F.querySelectorAll('[data-qp]').forEach(b=>b.onclick=()=>{ if(vivas().length>1){ b.closest('[data-pl]').remove(); pintaProd(); calc(); } else { const i=b.dataset.qp; F[`pr_${i}`].value=''; F[`dv_${i}`].value=''; pintaProd(); calc(); } });
   quitar();
