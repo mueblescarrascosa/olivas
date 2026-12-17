@@ -227,7 +227,7 @@ html.grande .apuntar.tri button{font-size:14.5px}
 // Letra grande salvo que se haya elegido la normal en Ajustes (se guarda en este móvil)
 try{ document.documentElement.classList.toggle('grande', localStorage.getItem('olv_letra')!=='normal'); }catch(e){ document.documentElement.classList.add('grande'); }
 function ponerLetra(k,el){ try{ localStorage.setItem('olv_letra',k); }catch(e){} document.documentElement.classList.toggle('grande',k!=='normal'); el.parentNode.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===el)); }
-const VERSION = '3.67';
+const VERSION = '3.68';
 const VERSION_FECHA = '17 dic 2026';
 const CREDITOS = `Olivas v${VERSION} (${VERSION_FECHA}) · © 2026 Alfonso Carrascosa Martínez · Hecha con Claude (Anthropic)`;
 const SUPA_URL = 'https://kseyndjbmkaflpoqitsj.supabase.co';
@@ -2918,12 +2918,45 @@ function vFichaAlm(a){
   return cabFicha('almacen',a.id)+`<div class="card"><h2>${esc(a.nombre)}${a.activo===false?' <span class="tag">gastado</span>':''}</h2>
     <p class="mut">${esc([a.tipo,a.num_registro?'Reg. '+a.num_registro:'',a.materia_activa].filter(Boolean).join(' · '))}${txtDosisTienda(a)?` · dosis de tienda: ${esc(txtDosisTienda(a))}`:''}</p></div>
   ${htmlFicha(a)}
-  <div class="kpis"><div class="kpi"><span>Quedan</span><b>${a.cantidad!=null?num(a.cantidad,2)+' '+esc(ud):'—'}</b></div><div class="kpi"><span>Echado ${esc(CAMP)}</span><b>${cant?num(cant,2)+' '+esc(ud):'—'}</b></div><div class="kpi"><span>Coste ${esc(CAMP)}</span><b>${coste?eur(coste):'—'}</b></div>${pUlt?`<div class="kpi"><span>Último precio</span><b>${eur(pB(pUlt))}${ud?'/'+esc(ud):''}</b></div>`:''}</div>
-  <div class="card"><h2>Cuándo y dónde se echó</h2>${usos.length?`<table>${usos.slice(0,40).map(t=>{ const p=precioEn(t.fecha), q=enUd(t); return `<tr class="click" ${t.aplicacion_id?`onclick="abrirAplicacion(D.aplicaciones.find(x=>x.id==='${t.aplicacion_id}'))"`:`data-ed="tratamientos:${t.id}"`}><td>${fFecha(t.fecha)}<div class="mut">${esc(fincaNom(t.finca_id))}${t.dosis?' · '+esc(t.dosis):''}${t.motivo?' · '+esc(t.motivo):''}</div></td><td class="n">${t.cantidad!=null?num(t.cantidad,2)+' '+esc(t.unidad||ud):''}</td><td class="n" style="width:76px">${p&&q?eur(q*p):''}</td></tr>`; }).join('')}</table><p class="mut" style="font-size:12px">El coste sale del precio (con IVA) de la última compra antes de ese día.</p>`:'<p class="mut">Todavía no se ha echado (o se apuntó con otro nombre).</p>'}</div>
-  <div class="card"><h2>Compras</h2>${compras.length?`<table>${compras.slice(0,20).map(({l,f})=>`<tr><td>${fFecha(f.fecha)}<div class="mut">${esc(f.proveedor||'')}</div></td><td class="n">${l.cantidad!=null?num(l.cantidad,2)+' '+esc(l.unidad||ud):''}</td><td class="n" style="width:90px">${eur(l.importe)}${precioUd(l)?`<div class="mut" style="font-size:12px">${eur(precioUd(l))}/ud</div>`:''}</td></tr>`).join('')}</table>`:'<p class="mut">Sin facturas de este producto. Si escaneas la factura, aparecerá aquí.</p>'}</div>
+  <div class="kpis"><div class="kpi click" onclick="editarQuedan('${a.id}')"><span>Quedan ✏️</span><b>${a.cantidad!=null?num(a.cantidad,2)+' '+esc(ud):'—'}</b></div><div class="kpi"><span>Echado ${esc(CAMP)}</span><b>${cant?num(cant,2)+' '+esc(ud):'—'}</b></div><div class="kpi"><span>Coste ${esc(CAMP)}</span><b>${coste?eur(coste):'—'}</b></div>${pUlt?`<div class="kpi"><span>Último precio</span><b>${eur(pB(pUlt))}${ud?'/'+esc(ud):''}</b></div>`:''}</div>
+  <div class="card"><h2>Cuándo y dónde se echó</h2>${usos.length?`<table>${usos.slice(0,40).map(t=>{ const p=precioEn(t.fecha), q=enUd(t); return `<tr class="click" ${t.aplicacion_id?`onclick="abrirAplicacion(D.aplicaciones.find(x=>x.id==='${t.aplicacion_id}'))"`:`data-ed="tratamientos:${t.id}"`}><td>${fFecha(t.fecha)}<div class="mut">${esc(fincaNom(t.finca_id))}${t.dosis?' · '+esc(t.dosis):''}${t.motivo?' · '+esc(t.motivo):''}</div></td><td class="n"><a href="#" onclick="event.preventDefault();event.stopPropagation();editarEchado('${t.id}')">${t.cantidad!=null?num(t.cantidad,2)+' '+esc(t.unidad||ud):'poner'} ✏️</a></td><td class="n" style="width:76px">${p&&q?eur(q*p):''}</td></tr>`; }).join('')}</table><p class="mut" style="font-size:12px">Toca ✏️ para cambiar lo que se echó en esa finca; toca la fila para abrir la curación entera.</p><p class="mut" style="font-size:12px">El coste sale del precio (con IVA) de la última compra antes de ese día.</p>`:'<p class="mut">Todavía no se ha echado (o se apuntó con otro nombre).</p>'}</div>
+  <div class="card"><h2>Compras</h2>${compras.length?`<table>${compras.slice(0,20).map(({l,f})=>`<tr class="click" onclick="editarCompra('${l.id}')"><td>${fFecha(f.fecha)}<div class="mut">${esc(f.proveedor||'')}</div></td><td class="n">${l.cantidad!=null?num(l.cantidad,2)+' '+esc(l.unidad||ud):''}</td><td class="n" style="width:90px">${eur(l.importe)}${precioUd(l)?`<div class="mut" style="font-size:12px">${eur(precioUd(l))}/${esc(l.unidad||'ud')}</div>`:''}</td></tr>`).join('')}</table><p class="mut" style="font-size:12px">Toca una compra para cambiar cuánto fue y a qué precio.</p>`:'<p class="mut">Sin facturas de este producto. Si escaneas la factura, aparecerá aquí.</p>'}</div>
   ${a.notas?`<div class="card"><h2>Notas</h2><p>${esc(a.notas)}</p></div>`:''}
   <div class="card"><p class="mut">¿Está repetido en el almacén con otro nombre?</p><button class="btn sec sm" onclick="unirProducto('${a.id}')">🔗 Unir con otro producto</button></div>`;
 }
+// Cambiar a mano lo que queda, lo echado en una finca o una compra (desde la ficha del producto)
+function dlgSimple(titulo, cuerpo, guardar){ $('#frm').oninput=null; $('#frm').onchange=null;
+  $('#frm').innerHTML=`<h3>${titulo}</h3>${cuerpo}<div class="row acciones" style="justify-content:flex-end"><button type="button" class="btn sec" onclick="$('#dlg').close()">Cancelar</button><button class="btn" id="fOk">Guardar</button></div>`;
+  const F=$('#frm'); activarChips(F); F.onsubmit=async e=>{ e.preventDefault(); $('#fOk').disabled=true; const ok=await guardar(F); if(ok===false){ $('#fOk').disabled=false; return; } $('#dlg').close(); render(); };
+  $('#dlg').showModal(); }
+const errG=error=>{ if(error){ toast(sinRed(error)?'Sin conexión: inténtalo con cobertura':'Error: '+motivoError(error)); return true; } return false; };
+function editarQuedan(aid){ const a=D.almacen.find(x=>x.id===aid); if(!a) return;
+  dlgSimple(`¿Cuánto te queda de ${esc(a.nombre)}?`, `<label>Queda (${esc(a.unidad||'')})<input name="q" inputmode="decimal" class="big" value="${a.cantidad!=null?String(a.cantidad).replace('.',','):''}" autocomplete="off"></label><p class="mut">Cuéntalo en el almacén y pon lo que hay de verdad.</p>`,
+    async F=>{ const q=pn(F.q.value); if(q==null||q<0){ toast('Pon una cantidad'); return false; } const {error}=await sb.from('olv_almacen').update({cantidad:q}).eq('id',aid); if(errG(error)) return false; await cargar('almacen',[aid]); toast('Guardado'); }); }
+function editarEchado(tid){ const t=D.tratamientos.find(x=>x.id===tid); if(!t) return; const a=buscaAlm(t.producto,true), ua=a?.unidad||'l';
+  const uds=ua==='kg'?['kg','g']:['l','cc'], u0=uds.includes(t.unidad)?t.unidad:uds[0];
+  dlgSimple(`${esc(t.producto)} · ${esc(fincaNom(t.finca_id))}`, `<p class="mut">Curación del ${fFecha(t.fecha)}${t.dosis?' · '+esc(t.dosis):''}</p>
+    <label>¿Cuánto se echó en esta finca?<input name="q" inputmode="decimal" class="big" value="${t.cantidad!=null?String(t.cantidad).replace('.',','):''}" autocomplete="off"></label>
+    <div class="chips" data-chips="u">${uds.map(x=>`<button type="button" class="chip ${x===u0?'on':''}" data-val="${x}">${x}</button>`).join('')}</div><input type="hidden" name="u" value="${u0}">
+    ${a?`<label class="chk"><input type="checkbox" name="aj" checked> Ajustar lo que queda en el almacén (ahora ${a.cantidad!=null?num(a.cantidad,2)+' '+esc(ua):'sin apuntar'})</label>`:''}`,
+    async F=>{ const q=pn(F.q.value); if(q==null||q<0){ toast('Pon una cantidad'); return false; } const antes=normU(t.cantidad,t.unidad||ua)?.n||0;
+      const {error}=await sb.from('olv_tratamientos').update({cantidad:q,unidad:F.u.value}).eq('id',tid); if(errG(error)) return false;
+      let txt='Guardado';
+      if(a&&F.aj?.checked&&a.cantidad!=null){ const ahora=normU(q,F.u.value)?.n||0, dif=ahora-antes;
+        if(Math.abs(dif)>1e-9){ const nq=Math.max(0,Math.round((Number(a.cantidad)-dif)*1000)/1000); const r2=await sb.from('olv_almacen').update({cantidad:nq}).eq('id',a.id); if(!r2.error) txt=`Guardado · en el almacén quedan ${num(nq,2)} ${ua}`; } }
+      await Promise.all([cargar('tratamientos'),a?cargar('almacen',[a.id]):null]); toast(txt); }); }
+function editarCompra(lid){ const l=D.factura_lineas.find(x=>x.id===lid); if(!l) return; const f=D.facturas.find(x=>x.id===l.factura_id), v=x=>x!=null?String(x).replace('.',','):'';
+  const uds=['kg','l','ud','saco','garrafa'], u0=l.unidad||'';
+  dlgSimple(`Compra de ${esc(l.nombre_comun||l.producto)}`, `<p class="mut">${f?`${esc(f.proveedor||'')} · ${fFecha(f.fecha)}`:''}</p>
+    <div class="grid2"><label>Cantidad<input name="c" inputmode="decimal" value="${v(l.cantidad)}"></label><label>Precio por unidad (sin IVA)<input name="p" inputmode="decimal" value="${v(l.precio_unitario)}"></label></div>
+    <div class="chips" data-chips="u">${uds.map(x=>`<button type="button" class="chip ${x===u0?'on':''}" data-val="${x}">${x}</button>`).join('')}</div><input type="hidden" name="u" value="${esc(u0)}">
+    <label>Importe de la línea (sin IVA)<input name="i" inputmode="decimal" value="${v(l.importe)}"></label>
+    <p class="mut" id="cCta"></p><p class="mut" style="font-size:12px">Esto cambia la línea, no el total de la factura ni su gasto (eso ya está pagado).</p>`,
+    async F=>{ const c=pn(F.c.value), p=pn(F.p.value), i=pn(F.i.value); if(!(i>0)&&!(c>0&&p>0)){ toast('Pon la cantidad y el precio, o el importe'); return false; }
+      const {error}=await sb.from('olv_factura_lineas').update({cantidad:c,precio_unitario:p,unidad:F.u.value||null,importe:i>0?i:Math.round(c*p*100)/100}).eq('id',lid); if(errG(error)) return false;
+      await cargar('factura_lineas'); toast('Compra cambiada'); });
+  const F=$('#frm'), cuenta=()=>{ const c=pn(F.c.value), p=pn(F.p.value), i=pn(F.i.value), d=Number(l.descuento_pct)||0; $('#cCta').textContent=c>0&&p>0?`${num(c,2)} × ${eur(p)}${d?` − ${d} %`:''} = ${eur(c*p*(1-d/100))}${i>0&&Math.abs(c*p*(1-d/100)-i)>0.05?' (no da el importe: revisa)':''}`:''; };
+  F.oninput=cuenta; cuenta(); }
 // Máquinas que trae una empresa o una persona (vibradora, quad, coche…): cobran un jornal, media jornada o un precio fijo por día
 const MODOS_EX={jornal:'un jornal',media:'media jornada',fijo:'precio fijo'};
 function valorExtra(k,x,ex,faena){ const T=k==='empresas'?tarifaDe({empresa_id:x.id},faena):tarifaDe(x,faena);
@@ -4299,13 +4332,13 @@ function rellenarConEtiqueta(d){
   msg.className=hecho.length?'aviso ok':'neg';
   msg.textContent=hecho.length?'✅ Leído: '+[...new Set(hecho)].join(', ')+'. Revísalo antes de guardar.':'No he sacado nada claro de la foto. Prueba con otra, de cerca y con luz.';
 }
-async function identificarProducto(aid){ const a=D.almacen.find(x=>x.id===aid); if(!a) return;
+async function identificarProducto(aid,pista){ const a=D.almacen.find(x=>x.id===aid); if(!a) return;
   if(!navigator.onLine){ toast('Para identificar un producto necesitas cobertura'); return; }
   $('#frm').oninput=null; $('#frm').onchange=null; $('#frm').onsubmit=e=>e.preventDefault();
-  $('#frm').innerHTML=`<h3>Buscando «${esc(a.nombre)}»…</h3><p class="mut">Miro la ficha del fabricante y el registro de fitosanitarios. Si no encuentra la dosis a la primera, busca otra vez: puede tardar hasta 2 minutos.</p><div class="bar"><i style="width:100%;animation:none"></i></div>`;
+  $('#frm').innerHTML=`<h3>Buscando «${esc(pista||a.nombre)}»…</h3><p class="mut">Miro la ficha del fabricante y el registro de fitosanitarios. Si no encuentra la dosis a la primera, busca otra vez: puede tardar hasta 2 minutos.</p><div class="bar"><i style="width:100%;animation:none"></i></div>`;
   if(!$('#dlg').open) $('#dlg').showModal();
   try{ const l=D.factura_lineas.find(x=>(x.nombre_comun||'')===a.nombre||(x.producto||'')===a.nombre), f=l&&D.facturas.find(x=>x.id===l.factura_id);
-    const {data:res,error}=await sb.functions.invoke('ficha-producto',{body:{producto:{nombre:a.nombre,factura:l?.producto||null,tipo:a.tipo,num_registro:a.num_registro||null,notas:a.notas||null,proveedor:f?.proveedor||null}}});
+    const {data:res,error}=await sb.functions.invoke('ficha-producto',{body:{producto:{nombre:pista||a.nombre,...(pista?{como_lo_tengo:a.nombre,el_agricultor_dice:`Es el ${pista}`}:{}),factura:l?.producto||null,tipo:a.tipo,num_registro:a.num_registro||null,notas:a.notas||null,proveedor:f?.proveedor||null}}});
     if(error){ let m=error.message; try{ const j=await error.context.json(); m=j.error||m; }catch(e){} throw new Error(m); }
     if(!res?.datos) throw new Error(res?.error||'No se pudo identificar');
     revisarFicha(a,{...res.datos,fuentes:res.fuentes||[],busco:res.busco});
@@ -4313,6 +4346,7 @@ async function identificarProducto(aid){ const a=D.almacen.find(x=>x.id===aid); 
 function revisarFicha(a,d){ if(!a) return; d=d||{}; const ma=(d.materias_activas||[]).map(m=>[m.nombre,m.riqueza].filter(Boolean).join(' ')).join(', '), mz=d.mezclas||{};
   $('#frm').innerHTML=`<h3>¿Qué es ${esc(a.nombre)}?</h3>
     ${d.confianza?`<p class="${d.confianza==='baja'?'neg':'mut'}">${d.busco?'Buscado en internet':'Sin buscar en internet'} · confianza <b>${esc(d.confianza)}</b>${d.dudas?` · ${esc(d.dudas)}`:''}</p>`:''}
+    ${(d.candidatos||[]).length?`<div class="aviso"><b>No estoy seguro de cuál es.</b> ¿Es alguno de estos? Toca el tuyo y lo busco otra vez:${d.candidatos.slice(0,4).map(c=>`<button type="button" class="btn sec sm" style="display:block;width:100%;text-align:left;margin-top:6px" data-cand="${esc(c.nombre||'')}"><b>${esc(c.nombre||'')}</b>${c.fabricante?' · '+esc(c.fabricante):''}${c.composicion?`<div class="mut" style="font-size:12px">${esc(c.composicion)}</div>`:''}${c.por_que?`<div class="mut" style="font-size:12px">${esc(c.por_que)}</div>`:''}</button>`).join('')}<span class="mut" style="font-size:12px">Si no es ninguno, corrige abajo con lo que pone la etiqueta o usa «Foto de la etiqueta».</span></div>`:''}
     <p class="mut">Revísalo con la etiqueta y corrige lo que no cuadre: el técnico y los avisos de mezcla usarán esto.</p>
     <label>Nombre comercial<input name="nombre_comercial" value="${esc(d.nombre_comercial||a.nombre)}"></label>
     <span class="clab">Qué es</span><div class="chips" data-chips="tipo">${TIPOS_PROD.map(t=>`<button type="button" class="chip ${t===d.tipo?'on':''}" data-val="${esc(t)}">${esc(t)}</button>`).join('')}</div><input type="hidden" name="tipo" value="${esc(d.tipo||'')}">
@@ -4328,7 +4362,7 @@ function revisarFicha(a,d){ if(!a) return; d=d||{}; const ma=(d.materias_activas
     ${d.dosis_olivo&&(d.dosis_olivo.min||d.dosis_olivo.max)?`<p class="mut">Dosis en olivo según lo encontrado: <b>${d.dosis_olivo.min?num(d.dosis_olivo.min):''}${d.dosis_olivo.max&&d.dosis_olivo.max!==d.dosis_olivo.min?'–'+num(d.dosis_olivo.max):''} ${esc(d.dosis_olivo.unidad||'')}</b>${d.dosis_olivo.texto?` («${esc(d.dosis_olivo.texto)}»)`:''}${d.dosis_olivo.caldo_lha?` · caldo ${num(d.dosis_olivo.caldo_lha)} l/ha`:''}${d.plazo_seguridad_dias?` · plazo de seguridad ${d.plazo_seguridad_dias} días`:''}${d.registro?` · registro ${esc(d.registro)}`:''}. ${!(a.etiqueta_dosis>0)?'Se apunta como dosis de la etiqueta.':''}</p>`:''}
     ${(d.fuentes||[]).length?`<details><summary class="mut">Dónde lo he mirado</summary>${d.fuentes.map(f=>`<div><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.titulo||f.url)}</a></div>`).join('')}</details>`:''}
     <div class="row acciones" style="justify-content:flex-end"><button type="button" class="btn sec" onclick="$('#dlg').close()">Cancelar</button><button class="btn" id="fOk">Es correcto, guardar</button></div>`;
-  const F=$('#frm'); activarChips(F);
+  const F=$('#frm'); activarChips(F); F.querySelectorAll('[data-cand]').forEach(b=>b.onclick=()=>identificarProducto(a.id,b.dataset.cand));
   F.onsubmit=async e=>{ e.preventDefault(); const lin=t=>t.split('\n').map(x=>x.trim()).filter(Boolean);
     const fi={nombre_comercial:F.nombre_comercial.value.trim()||null, tipo:F.tipo.value||null, ma:F.ma.value.trim()||null, formulacion:F.formulacion.value.trim().toUpperCase()||null, fabricante:F.fabricante.value.trim()||null, estado:F.estado.value||null, para_que:F.para_que.value.trim()||null,
       no_mezclar:lin(F.nomz.value), precauciones:lin(F.prec.value), plazo:d.plazo_seguridad_dias||null, registro:d.registro||null, fuentes:d.fuentes||[], fecha:hoy(), confirmada:true,
