@@ -227,7 +227,7 @@ html.grande .apuntar.tri button{font-size:14.5px}
 // Letra grande salvo que se haya elegido la normal en Ajustes (se guarda en este móvil)
 try{ document.documentElement.classList.toggle('grande', localStorage.getItem('olv_letra')!=='normal'); }catch(e){ document.documentElement.classList.add('grande'); }
 function ponerLetra(k,el){ try{ localStorage.setItem('olv_letra',k); }catch(e){} document.documentElement.classList.toggle('grande',k!=='normal'); el.parentNode.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===el)); }
-const VERSION = '3.63';
+const VERSION = '3.64';
 const VERSION_FECHA = '17 dic 2026';
 const CREDITOS = `Olivas v${VERSION} (${VERSION_FECHA}) · © 2026 Alfonso Carrascosa Martínez · Hecha con Claude (Anthropic)`;
 const SUPA_URL = 'https://kseyndjbmkaflpoqitsj.supabase.co';
@@ -2380,7 +2380,7 @@ function atomizadores(){ const a=D.maquinas.filter(m=>m.activa&&esAplicacion(m))
 const claveMezcla=noms=>noms.map(n=>buscaAlm(n,true)?.id||normProd(n)).filter(Boolean).sort().join('|');
 // Las 5 últimas mezclas distintas: de cada una, la vez más reciente
 function aplicacionesRecientes(){ const vistas=new Set(), out=[];
-  for(const a of [...D.aplicaciones].sort((a,b)=>b.fecha.localeCompare(a.fecha))){ const k=claveMezcla(D.tratamientos.filter(t=>t.aplicacion_id===a.id).map(t=>t.producto)); if(k&&vistas.has(k)) continue; if(k) vistas.add(k); out.push(a); if(out.length===5) break; }
+  for(const a of [...D.aplicaciones].sort((a,b)=>b.fecha.localeCompare(a.fecha))){ const k=claveMezcla(tratsDe(a.id).map(t=>t.producto)); if(k&&vistas.has(k)) continue; if(k) vistas.add(k); out.push(a); if(out.length===5) break; }
   return out; }
 // ===== Selector de productos (sustituye a la lista nativa, que en el móvil se solapa dentro de la ventana) =====
 // Color y abreviatura por tipo de producto
@@ -2422,13 +2422,14 @@ function dosisLinea(F,i){ const pr=F[`pr_${i}`]; if(!pr||!pr.value.trim()) retur
   if(x.a.num_registro&&F[`nr_${i}`]&&!F[`nr_${i}`].value) F[`nr_${i}`].value=x.a.num_registro; }
 const puntoTipo=n=>{ const c=TIPO_COL[tipoDeProd(n)]; return c?`<span class="dot" style="background:${c[0]}"></span>`:''; };
 function cubaIgual(productos,exceptoId){ const k=claveMezcla(productos.map(p=>p.producto)); return cubasEstandar().find(c=>c.id!==exceptoId&&claveMezcla((c.productos||[]).map(p=>p.producto))===k); }
-function abrirAplicacion(apl=null, cubaId=null){
+function abrirAplicacion(apl=null, cubaId=null, pre=null){
   const at=atomizadores(), ult=ULT.apl||{};
-  const prods = apl ? D.tratamientos.filter(t=>t.aplicacion_id===apl.id) : [];
+  const prods = apl ? tratsDe(apl.id) : [];
   const v={ finca_id: apl?.finca_id ?? (APUNTAR_FINCA||ULT.t_finca||D.fincas.find(f=>f.activa)?.id||''), maquina_id: apl?.maquina_id ?? (ult.maquina_id||at[0]?.id||''),
     cuba_l: apl?.cuba_l ?? (at.find(m=>m.id===(ult.maquina_id||at[0]?.id))?.capacidad_l || ult.cuba_l || ''), n_cubas: apl?.n_cubas ?? 1,
-    olivos: apl?.olivos ?? '', fecha: apl?.fecha || hoy(), motivo: apl ? (prods[0]?.motivo||'') : '', velocidad_kmh: apl?.velocidad_kmh ?? '', presion_bar: apl?.presion_bar ?? '', boquillas: apl?.boquillas||'', aplicador: apl?.aplicador||ult.aplicador||'', notas: apl?.notas||'' };
-  const cubaIni = cubaId ? cubasEstandar().find(x=>x.id===cubaId) : null;
+    olivos: apl?.olivos ?? '', fecha: apl?.fecha || pre?.fecha || hoy(), motivo: apl ? (prods[0]?.motivo||'') : '', velocidad_kmh: apl?.velocidad_kmh ?? '', presion_bar: apl?.presion_bar ?? '', boquillas: apl?.boquillas||'', aplicador: apl?.aplicador||ult.aplicador||'', notas: apl?.notas||'' };
+  if(pre){ if(pre.finca_id) v.finca_id=pre.finca_id; if(pre.motivo!=null) v.motivo=pre.motivo; if(pre.notas) v.notas=pre.notas; }
+  const cubaIni = !apl && cubaId ? cubasEstandar().find(x=>x.id===cubaId) : null;
   if(cubaIni) v.motivo=cubaIni.motivo||'';
   const lineas = prods.length ? prods.map(t=>({producto:t.producto,num_registro:t.num_registro,valor:t.dosis_valor,unidad:t.dosis_unidad||'g/100L',plazo:t.plazo_seguridad_dias,clase:t.clase,riqueza:t.riqueza})) : cubaIni ? cubaIni.productos.map(p=>({...p})) : [{producto:'',valor:'',unidad:'g/100L',plazo:''}];
   const chips=(name,ops,val,cls='')=>`<div class="chips ${cls}" data-chips="${name}">${ops.map(([x,t])=>`<button type="button" class="chip ${String(val)===String(x)?'on':''}" data-val="${esc(x)}">${esc(t)}</button>`).join('')}</div><input type="hidden" name="${name}" value="${esc(val)}">`;
@@ -2444,7 +2445,8 @@ function abrirAplicacion(apl=null, cubaId=null){
   const rec=apl?[]:aplicacionesRecientes();
   $('#frm').oninput=null; $('#frm').onchange=null;
   $('#frm').innerHTML=`<h3>${apl?'Editar':'Apuntar'} curación</h3>
-    ${!apl?`<span class="clab">⭐ Mis cubas: toca una y se rellena</span><div class="chips">${cubasEstandar().map(c=>`<button type="button" class="chip ${c.id===cubaId?'on':''}" data-cub="${c.id}" style="font-weight:600">⭐ ${esc(c.nombre)}</button>`).join('')}${rec.map(a=>`<button type="button" class="chip" data-rep="${a.id}" title="Repetir la del ${fFecha(a.fecha)}">↻ ${esc(D.tratamientos.filter(t=>t.aplicacion_id===a.id).map(t=>cortoProd(t.producto)).join(' + ')||fFecha(a.fecha))}</button>`).join('')}${!cubasEstandar().length&&!rec.length?'<span class="mut">Aún no hay. Elige los productos y pulsa «⭐ Guardar como mi cuba».</span>':''}</div>`:''}
+    ${apl&&cubasEstandar().length?`<span class="clab">⭐ Poner como mi cuba (mismo orden; tus cantidades se respetan)</span><div class="chips">${cubasEstandar().map(c=>`<button type="button" class="chip" data-cub="${c.id}" style="font-weight:600">⭐ ${esc(c.nombre)}</button>`).join('')}</div>`:''}
+    ${!apl?`<span class="clab">⭐ Mis cubas: toca una y se rellena</span><div class="chips">${cubasEstandar().map(c=>`<button type="button" class="chip ${c.id===cubaId?'on':''}" data-cub="${c.id}" style="font-weight:600">⭐ ${esc(c.nombre)}</button>`).join('')}${rec.map(a=>`<button type="button" class="chip" data-rep="${a.id}" title="Repetir la del ${fFecha(a.fecha)}">↻ ${esc(tratsDe(a.id).map(t=>cortoProd(t.producto)).join(' + ')||fFecha(a.fecha))}</button>`).join('')}${!cubasEstandar().length&&!rec.length?'<span class="mut">Aún no hay. Elige los productos y pulsa «⭐ Guardar como mi cuba».</span>':''}</div>`:''}
     <span class="clab">Finca</span>${chips('finca_id', D.fincas.filter(f=>f.activa).map(f=>[f.id,f.nombre]), v.finca_id)}
     ${at.length?`<span class="clab">Equipo</span>${chips('maquina_id', at.map(m=>[m.id,m.nombre]), v.maquina_id)}`:'<input type="hidden" name="maquina_id" value="">'}
     <div class="grid2"><label>Cuba o mochila (litros)<input name="cuba_l" inputmode="decimal" value="${esc(v.cuba_l)}"></label><label>Nº de cubas o mochilas<input name="n_cubas" inputmode="decimal" value="${String(v.n_cubas).replace('.',',')}"></label></div>
@@ -2522,7 +2524,11 @@ function abrirAplicacion(apl=null, cubaId=null){
   F.querySelectorAll('[data-chips=maquina_id] .chip').forEach(b=>b.addEventListener('click',()=>{ const m=D.maquinas.find(x=>x.id===b.dataset.val); if(m?.capacidad_l) F.cuba_l.value=String(m.capacidad_l).replace('.',','); if(m?.velocidad_kmh&&!F.velocidad_kmh.value) F.velocidad_kmh.value=m.velocidad_kmh; ncFinca(); calc(); }));
   F.querySelectorAll('[data-cub]').forEach(b=>b.onclick=()=>{
     const cu=cubasEstandar().find(x=>x.id===b.dataset.cub); if(!cu) return;
-    $('#aLin').innerHTML=cu.productos.map((p,i)=>lin({...p},i)).join(''); nl=cu.productos.length; activarChips($('#aLin')); quitar(); pintaProd();
+    // al editar: los productos que ya llevaba conservan su dosis; los de la cuba que faltan entran con la de la cuba; los que no son de la cuba van detrás
+    let ps=cu.productos.map(p=>({...p}));
+    if(apl){ const ya=vivas().map(i=>({producto:F[`pr_${i}`].value.trim(), valor:pn(F[`dv_${i}`].value), unidad:F[`du_${i}`].value, plazo:pn(F[`ps_${i}`].value), num_registro:F[`nr_${i}`].value.trim()||null, clase:F[`cl_${i}`]?.value||null, riqueza:F[`rq_${i}`]?.value.trim()||null})).filter(x=>x.producto);
+      ps=ps.map(p=>ya.find(y=>nomP(y.producto)===nomP(p.producto))||p).concat(ya.filter(y=>!cu.productos.some(p=>nomP(p.producto)===nomP(y.producto)))); }
+    $('#aLin').innerHTML=ps.map((p,i)=>lin({...p},i)).join(''); nl=ps.length; activarChips($('#aLin')); quitar(); pintaProd();
     const mo=F.querySelector(`[data-chips=motivo] .chip[data-val="${cu.motivo||''}"]`); if(mo) mo.click();
     F.querySelectorAll('[data-cub],[data-rep]').forEach(x=>x.classList.toggle('on',x===b)); calc(); });
   $('#aGuardarCuba').onclick=()=>{
@@ -2533,7 +2539,7 @@ function abrirAplicacion(apl=null, cubaId=null){
     AJ.cubas=[...cubasEstandar(),{id:'c_'+Date.now(), nombre, motivo:F.motivo.value||'', productos}];
     guardarAjustes().then(()=>toast(`Cuba «${nombre}» guardada; sigue apuntando la curación`)); };
   F.querySelectorAll('[data-rep]').forEach(b=>b.onclick=()=>{
-    const a=D.aplicaciones.find(x=>x.id===b.dataset.rep); const ps=D.tratamientos.filter(t=>t.aplicacion_id===a.id);
+    const a=D.aplicaciones.find(x=>x.id===b.dataset.rep); const ps=tratsDe(a.id);
     $('#aLin').innerHTML=ps.map((t,i)=>lin({producto:t.producto,num_registro:t.num_registro,valor:t.dosis_valor,unidad:t.dosis_unidad||'g/100L',plazo:t.plazo_seguridad_dias,clase:t.clase,riqueza:t.riqueza},i)).join(''); nl=ps.length;
     activarChips($('#aLin')); quitar(); pintaProd();
     if(a.cuba_l) F.cuba_l.value=String(a.cuba_l).replace('.',','); if(a.n_cubas) F.n_cubas.value=String(a.n_cubas).replace('.',',');
@@ -2569,6 +2575,7 @@ function abrirAplicacion(apl=null, cubaId=null){
     if(!r.ok){ $('#fOk').disabled=false; toast('Error: '+r.error.message); return; }
     recordar('apl',{maquina_id:a.maquina_id, cuba_l:cuba, aplicador:a.aplicador}); recordar('t_finca',finca);
     const desc=r.filas?await descontarAlmacen([...prods.map(t=>({...t,cantidad:t.cantidad!=null?-Number(t.cantidad):null})),...r.filas]):'';
+    if(pre?.quitarLabor&&!r.offline){ await sb.from('olv_labores').delete().eq('id',pre.quitarLabor); await cargar('labores'); }
     $('#dlg').close(); if(!r.offline) await Promise.all(['aplicaciones','tratamientos','tareas'].map(cargar)); render();
     toast(`Curación apuntada · ${num(tot)} l de caldo${r.offline?' (en el móvil)':''}${desc}`);
   };
@@ -2576,6 +2583,18 @@ function abrirAplicacion(apl=null, cubaId=null){
 }
 // ===== Cubas estándar (mezclas guardadas con nombre) =====
 function cubasEstandar(){ return AJ.cubas||[]; }
+// Productos de una curación en un orden fijo: el de tu cuba que más se le parece (y lo demás detrás, por nombre)
+const nomP=x=>String(x||'').toLowerCase().replace(/\s+/g,' ').trim();
+function ordenTrat(ts){ if(ts.length<2) return ts; const ns=ts.map(t=>nomP(t.producto));
+  let mejor=null, mx=0; cubasEstandar().forEach(c=>{ const cn=c.productos.map(p=>nomP(p.producto)); const k=ns.filter(n=>cn.includes(n)).length; if(k>mx){ mx=k; mejor=cn; } });
+  const rk=t=>{ const i=mejor?mejor.indexOf(nomP(t.producto)):-1; return i<0?100:i; };
+  return [...ts].sort((a,b)=>rk(a)-rk(b)||nomP(a.producto).localeCompare(nomP(b.producto),'es')||String(a.id).localeCompare(String(b.id))); }
+function tratsDe(aid){ return ordenTrat(D.tratamientos.filter(t=>t.aplicacion_id===aid)); }
+// ¿Cura del suelo (herbicida, abono al suelo) o cura del árbol (cobre, foliar, insecticida…)?
+function esCuraSuelo(a, ts){ ts=ts||tratsDe(a.id); const mo=a.motivo||ts[0]?.motivo||'';
+  if(mo==='Herbicida'||mo==='Abonado al suelo') return true; if(mo) return false;
+  return ts.some(t=>tipoDeProd(t.producto)==='Herbicida'); }
+
 function editarCuba(id, base){
   const c = id ? cubasEstandar().find(x=>x.id===id) : (base||{nombre:'',motivo:'',productos:[{producto:'',valor:'',unidad:'g/100L',plazo:''}]});
   const chips=(name,ops,val,cls='')=>`<div class="chips ${cls}" data-chips="${name}">${ops.map(([x,t])=>`<button type="button" class="chip ${String(val)===String(x)?'on':''}" data-val="${esc(x)}">${esc(t)}</button>`).join('')}</div><input type="hidden" name="${name}" value="${esc(val??'')}">`;
@@ -2628,7 +2647,7 @@ function htmlTratamientos(){
   return `${chipsFiltro('tratF',[['*','Todas'],...D.fincas.filter(f=>f.activa).map(f=>[f.id,f.nombre])],fF)}
   ${items.length?items.map(({a,t})=>{
     if(t) return `<div class="lab click" data-ed="tratamientos:${t.id}"><b>${fFecha(t.fecha)} · ${esc(fincaNom(t.finca_id))}</b><div>${esc(t.producto)} <span class="mut">${esc(t.dosis||'')}</span></div></div>`;
-    const ps=D.tratamientos.filter(x=>x.aplicacion_id===a.id); const ol=a.olivos||D.fincas.find(f=>f.id===a.finca_id)?.olivos;
+    const ps=tratsDe(a.id); const ol=a.olivos||D.fincas.find(f=>f.id===a.finca_id)?.olivos;
     return `<div class="lab click" onclick="abrirAplicacion(D.aplicaciones.find(x=>x.id==='${a.id}'))"><div class="row" style="flex-wrap:nowrap"><b style="flex:1">${fFecha(a.fecha)} · ${esc(fincaNom(a.finca_id))}</b>${ps[0]?.motivo?`<span class="tag">${esc(ps[0].motivo)}</span>`:''}</div>
       <div class="mut">${a.maquina_id?esc(maqNom(a.maquina_id))+' · ':''}${a.n_cubas?`${nn(a.n_cubas)} ${Number(a.n_cubas)===1?'cuba':'cubas'} de ${num(a.cuba_l)} l = ${num(a.litros_total)} l`:''}${ol&&a.litros_total?` · ${num(a.litros_total/ol,1)} l/olivo`:''}${a.velocidad_kmh?` · ${num(a.velocidad_kmh,1)} km/h`:''}</div>
       ${ps.map(p=>`<div>${esc(p.producto)} <span class="mut">${esc(p.dosis||'')}${p.cantidad!=null?` · total ${fCant({n:Number(p.cantidad),u:p.unidad||''})}`:''}</span></div>`).join('')}</div>`; }).join('')
@@ -2839,7 +2858,7 @@ function vFicha(){
   <div class="cols2"><div class="card"><h2>Qué toca aquí</h2>${htmlLabores(lab,4,true)}${lab.length>4?`<button class="btn sec sm" onclick="SUB.campo='labores';ir('campo')">Ver las ${lab.length}</button>`:''}${tar.length?`<b>Tareas</b>${tar.map(t=>`<div class="aviso click" data-ed="tareas:${t.id}"><div class="row" style="flex-wrap:nowrap"><span style="flex:1">${esc(t.titulo)} · ${fFecha(t.fecha)}${finTarea(t)?' al '+fFecha(t.fecha_fin):''}${diasHechos(t).length?` · ${diasHechos(t).length} ${diasHechos(t).length===1?'día hecho':'días hechos'}`:''}</span>${btnHecha(t)}</div></div>`).join('')}`:''}</div>
   <div class="card"><h2>Notas abiertas</h2>${htmlNotas(notas)}</div></div>
   ${htmlRecintos(f.id)}
-  <div class="cols2"><div class="card"><h2>Últimas curaciones</h2>${apl.length?apl.map(a=>`<div class="lab click" onclick="abrirAplicacion(D.aplicaciones.find(x=>x.id==='${a.id}'))"><b>${fFecha(a.fecha)}</b> <span class="mut">${num(a.litros_total||0)} l</span><div>${esc(D.tratamientos.filter(t=>t.aplicacion_id===a.id).map(t=>t.producto).join(' + '))}</div></div>`).join(''):'<p class="mut">Ninguna apuntada.</p>'}</div>
+  <div class="cols2"><div class="card"><h2>Últimas curaciones</h2>${apl.length?apl.map(a=>`<div class="lab click" onclick="abrirAplicacion(D.aplicaciones.find(x=>x.id==='${a.id}'))"><b>${fFecha(a.fecha)}</b> <span class="tag">${esCuraSuelo(a)?'🟫 suelo':'🌳 árbol'}</span> <span class="mut">${num(a.litros_total||0)} l</span><div>${esc(tratsDe(a.id).map(t=>t.producto).join(' + '))}</div></div>`).join(''):'<p class="mut">Ninguna apuntada.</p>'}</div>
   <div class="card"><h2>Jornadas ${esc(CAMP)}</h2>${jor.length?`<p>${jor.length} ${jor.length===1?'jornada':'jornadas'} · ${eur(jor.reduce((a,j)=>a+Number(j.importe),0))}</p>${Object.entries(jor.reduce((m,j)=>{m[j.tarea||'Otra']=(m[j.tarea||'Otra']||0)+1;return m;},{})).map(([t,n])=>`<span class="tag">${esc(t)}: ${n}</span>`).join(' ')}`:'<p class="mut">Ninguna en esta campaña.</p>'}</div></div>
   <p style="text-align:center"><button class="btn sec sm" onclick="abrirMoverFinca('${f.id}')">¿Apuntaste algo en la finca equivocada? Moverlo a otra</button></p>`;
 }
@@ -4926,10 +4945,10 @@ function htmlWidgets(){
 function nomLabor(id){ const L=laboresActivas().find(x=>x.id===id)||LABORES.find(x=>x.id===id); return L?L.nombre:id; }
 // Todo lo hecho un día: icono, texto, coste y qué abrir al tocarlo
 function hechoDia(f){ const out=[], fin=id=>id?' · '+esc(fincaNom(id)):'';
-  D.labores.filter(l=>l.estado==='hecha'&&l.fecha===f&&l.labor!=='recogida').forEach(l=>out.push({ic:'✅',t:`${esc(nomLabor(l.labor))}${fin(l.finca_id)}`,s:l.notas?esc(l.notas):'',x:`<a href="#" onclick="event.preventDefault();cambiarDiaLabor('${l.id}')">cambiar día</a><br><a href="#" onclick="event.preventDefault();deshacerLabor('${l.id}')">quitar</a>`}));
-  D.aplicaciones.filter(a=>a.fecha===f).forEach(a=>{ const ts=D.tratamientos.filter(t=>t.aplicacion_id===a.id), c=ts.reduce((s,t)=>s+(costeEchado(t)||0),0);
-    out.push({ic:'💧',t:`Curación${fin(a.finca_id||ts[0]?.finca_id)}`,s:esc(ts.map(t=>t.producto).join(' + ')),e:c,fn:`abrirAplicacion(D.aplicaciones.find(x=>x.id==='${a.id}'))`}); });
-  D.tratamientos.filter(t=>!t.aplicacion_id&&t.fecha===f).forEach(t=>out.push({ic:'💧',t:`${esc(t.producto||'Tratamiento')}${fin(t.finca_id)}`,s:esc(t.motivo||''),e:costeEchado(t),ed:`tratamientos:${t.id}`}));
+  D.labores.filter(l=>l.estado==='hecha'&&l.fecha===f&&l.labor!=='recogida').forEach(l=>out.push({ic:'✅',t:`${esc(nomLabor(l.labor))}${fin(l.finca_id)}`,s:l.notas?esc(l.notas):'',...(motivoDeLabor(l)!=null?{fn:`curacionDeLabor('${l.id}')`,s:(l.notas?esc(l.notas)+' · ':'')+'<b>toca para apuntar qué le echaste</b>'}:{}),x:`<a href="#" onclick="event.preventDefault();event.stopPropagation();cambiarDiaLabor('${l.id}')">cambiar día</a><br><a href="#" onclick="event.preventDefault();event.stopPropagation();deshacerLabor('${l.id}')">quitar</a>`}));
+  D.aplicaciones.filter(a=>a.fecha===f).forEach(a=>{ const ts=tratsDe(a.id), c=ts.reduce((s,t)=>s+(costeEchado(t)||0),0);
+    const su=esCuraSuelo(a,ts); out.push({ic:su?'🟫':'🌳',t:`${su?'Cura del suelo':'Cura del árbol'}${fin(a.finca_id||ts[0]?.finca_id)}`,s:esc(ts.map(t=>t.producto).join(' + ')),e:c,info:1,fn:`abrirAplicacion(D.aplicaciones.find(x=>x.id==='${a.id}'))`}); });
+  D.tratamientos.filter(t=>!t.aplicacion_id&&t.fecha===f).forEach(t=>out.push({ic:t.motivo==='Herbicida'||t.motivo==='Abonado al suelo'?'🟫':'🌳',t:`${esc(t.producto||'Tratamiento')}${fin(t.finca_id)}`,s:esc(t.motivo||''),e:costeEchado(t),info:1,ed:`tratamientos:${t.id}`}));
   const J={}; D.jornales.filter(j=>j.fecha===f).forEach(j=>{ const k=(j.tarea||'Jornada')+'|'+(j.finca_id||''); const g=J[k]=J[k]||{tarea:j.tarea||'Jornada',fid:j.finca_id,n:0,e:0}; g.n++; g.e+=Number(j.importe)||0; });
   Object.values(J).forEach(g=>out.push({ic:'👷',t:`${esc(g.tarea)}${fin(g.fid)}`,s:`${g.n} ${g.n===1?'persona':'personas'}`,e:g.e,fn:"SUB.jornales='libreta';ir('jornales')"}));
   D.tareas.filter(t=>t.hecha&&(t.hecha_fecha||t.fecha)===f).forEach(t=>out.push({ic:'☑️',t:`${esc(t.titulo)}${fin(t.finca_id)}`,s:'tarea hecha',fn:`abrirTarea('${t.id}')`}));
@@ -4945,12 +4964,19 @@ function htmlCalendario(){
     cel+=`<button type="button" class="cd${it.length?' hay':''}${f===h?' hoy':''}${f===sel?' sel':''}${f>h?' fut':''}" onclick="SUB.calDia='${f}';render()">${d}<span class="ic">${ics.slice(0,3).join('')}${ics.length>3?'…':''}</span></button>`; }
   const mv=k=>{ const d=new Date(y,m-1+k,1); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; };
   let dia='';
-  if(sel){ const it=hechoDia(sel), tot=it.reduce((a,x)=>a+(Number(x.e)||0),0);
-    dia=`<h3 style="margin:10px 0 2px">${cuando(sel)===fFecha(sel)?fFecha(sel):cuando(sel)+' ('+fFecha(sel)+')'}${tot>0.004?` · <span class="mut">${eur(tot)}</span>`:''}</h3>
-    ${it.length?it.map(x=>`<div class="cali ${x.fn||x.ed?'click':''}" ${x.ed?`data-ed="${x.ed}"`:x.fn?`onclick="${x.fn}"`:''}><span>${x.ic}</span><div class="t">${x.t}${x.s?`<div class="mut">${x.s}</div>`:''}</div><div class="n">${x.e>0.004?eur(x.e):''}${x.x?`<div>${x.x}</div>`:''}</div></div>`).join(''):'<p class="mut">Nada apuntado este día.</p>'}
+  if(sel){ const it=hechoDia(sel), tot=it.filter(x=>!x.info).reduce((a,x)=>a+(Number(x.e)||0),0);
+    dia=`<h3 style="margin:10px 0 2px">${cuando(sel)===fFecha(sel)?fFecha(sel):cuando(sel)+' ('+fFecha(sel)+')'}${tot>0.004?` · <span class="mut">${eur(tot)} pagado</span>`:''}</h3>
+    ${it.length?it.map(x=>`<div class="cali ${x.fn||x.ed?'click':''}" ${x.ed?`data-ed="${x.ed}"`:x.fn?`onclick="${x.fn}"`:''}><span>${x.ic}</span><div class="t">${x.t}${x.s?`<div class="mut">${x.s}</div>`:''}</div><div class="n">${x.e>0.004?(x.info?`<span class="mut" title="Lo que vale lo echado, al precio de la última factura: ya está pagado en esa factura">≈ ${eur(x.e)}<div style="font-size:11px">en producto</div></span>`:eur(x.e)):''}${x.x?`<div>${x.x}</div>`:''}</div></div>`).join(''):'<p class="mut">Nada apuntado este día.</p>'}
     ${sel<=h?`<button class="btn" style="width:100%;margin-top:8px" onclick="abrirLaborHecha('${sel}')">+ Apuntar algo hecho este día</button>`:''}`; }
   return `<div class="card"><div class="calh"><button class="btn sec sm" onclick="SUB.calMes='${mv(-1)}';SUB.calDia=null;render()" aria-label="Mes anterior">‹</button><b>📅 ${MESES_L[m][0].toUpperCase()+MESES_L[m].slice(1)} ${y}</b><button class="btn sec sm" onclick="SUB.calMes='${mv(1)}';SUB.calDia=null;render()" aria-label="Mes siguiente">›</button></div>
-    <div class="calg">${cel}</div><p class="mut" style="margin:2px 0 0;font-size:12px">✅ labor · 💧 curación · 👷 jornada · 🚿 riego · ⚖️ pesada · 💶 gasto. Toca un día.</p>${dia}</div>`; }
+    <div class="calg">${cel}</div><p class="mut" style="margin:2px 0 0;font-size:12px">✅ labor · 🌳 cura del árbol · 🟫 cura del suelo · 👷 jornada · 🚿 riego · ⚖️ pesada · 💶 gasto. Toca un día. Lo de las curaciones (≈) es lo que vale el producto echado, ya pagado en su factura: no se suma dos veces.</p>${dia}</div>`; }
+// Una labor de curar marcada a secas («Hecho») se pasa a curación: con sus productos, cubas y coste
+function motivoDeLabor(l){ const L=LABORES.find(x=>x.id===l.labor), fam=L?.fam, t=nomP(l.labor+' '+(l.notas||''));
+  if(fam==='herbicida'||(!L&&/suelo|herbic/.test(t))) return 'Herbicida'; if(fam==='abonado'||(!L&&/abon/.test(t))) return 'Abonado al suelo';
+  if(fam==='cobre'||(!L&&/cobre|repilo/.test(t))) return 'Repilo'; if(fam==='foliar') return 'Abono foliar'; if(!L&&/cur|trat/.test(t)) return ''; return null; }
+function curacionDeLabor(id){ const l=D.labores.find(x=>x.id===id); if(!l) return; const mo=motivoDeLabor(l)||'';
+  const cu=mo?cubasEstandar().find(c=>c.motivo===mo):null;
+  abrirAplicacion(null, cu?.id||null, {fecha:l.fecha, finca_id:l.finca_id, motivo:mo, quitarLabor:l.id, notas:l.notas}); }
 function cambiarDiaLabor(id){ const x=D.labores.find(l=>l.id===id); if(!x) return;
   const her=D.labores.filter(l=>l.id!==id&&l.estado==='hecha'&&l.labor===x.labor&&l.fecha===x.fecha);
   $('#frm').oninput=null; $('#frm').onchange=null;
