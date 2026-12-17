@@ -227,7 +227,7 @@ html.grande .apuntar.tri button{font-size:14.5px}
 // Letra grande salvo que se haya elegido la normal en Ajustes (se guarda en este móvil)
 try{ document.documentElement.classList.toggle('grande', localStorage.getItem('olv_letra')!=='normal'); }catch(e){ document.documentElement.classList.add('grande'); }
 function ponerLetra(k,el){ try{ localStorage.setItem('olv_letra',k); }catch(e){} document.documentElement.classList.toggle('grande',k!=='normal'); el.parentNode.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===el)); }
-const VERSION = '3.66';
+const VERSION = '3.67';
 const VERSION_FECHA = '17 dic 2026';
 const CREDITOS = `Olivas v${VERSION} (${VERSION_FECHA}) · © 2026 Alfonso Carrascosa Martínez · Hecha con Claude (Anthropic)`;
 const SUPA_URL = 'https://kseyndjbmkaflpoqitsj.supabase.co';
@@ -2590,6 +2590,7 @@ function abrirAplicacion(apl=null, cubaId=null, pre=null){
     if(pre?.quitarLabor&&!r.offline){ await sb.from('olv_labores').delete().eq('id',pre.quitarLabor); await cargar('labores'); }
     $('#dlg').close(); if(!r.offline) await Promise.all(['aplicaciones','tratamientos','tareas'].map(cargar)); render();
     toast(`Curación apuntada · ${num(tot)} l de caldo${r.offline?' (en el móvil)':''}${desc}`);
+    if(pre?.otras?.length){ const sig=pre.otras[0]; setTimeout(()=>{ abrirAplicacion(null, cubaId, {...pre, finca_id:sig, otras:pre.otras.slice(1), quitarLabor:null}); toast(`Ahora la de ${fincaNom(sig)}`); },400); }
   };
   $('#dlg').showModal(); calc();
 }
@@ -5015,34 +5016,46 @@ function gruposLabores(labs){ const ya=new Set(), out=[];
   const r=labs.filter(L=>!ya.has(L.id)); if(r.length) out.push(['📋 Tus labores y otras',r]);
   return out; }
 // Apuntar una labor ya hecha, el día que fue, con lo que costó
+const usaAlmacen=id=>{ const L=LABORES.find(x=>x.id===id); return !!L&&(L.tipo==='spray'||['cobre','foliar','herbicida','abonado'].includes(L.fam)); };
 function catDeLabor(id){ const fam=(LABORES.find(x=>x.id===id)||{}).fam; return {herbicida:'Fitosanitarios',cobre:'Fitosanitarios',foliar:'Abonos',abonado:'Abonos',mosca:'Fitosanitarios',atomizador:'Mantenimiento maquinaria',riego:'Averías y reparaciones'}[fam]||'Otros'; }
 function abrirLaborHecha(fecha, pre){
   const labs=laboresActivas().filter(L=>!L.especial&&L.id!=='recogida'), fs=D.fincas.filter(f=>f.activa);
-  const pl=pre&&labs.some(L=>L.id===pre.lab)?pre.lab:'_otra', glob=!!(pre&&pre.fincas&&pre.fincas.length===1&&pre.fincas[0]==null), pf=pre&&pre.fincas&&!glob?pre.fincas:(fs.length===1?[fs[0].id]:[]);
+  const pl=pre&&labs.some(L=>L.id===pre.lab)?pre.lab:'', glob=!!(pre&&pre.fincas&&pre.fincas.length===1&&pre.fincas[0]==null), pf=pre&&pre.fincas&&!glob?pre.fincas:(fs.length===1?[fs[0].id]:[]);
   $('#frm').oninput=null; $('#frm').onchange=null;
   $('#frm').innerHTML=`<h3>${pre?esc(nomLabor(pre.lab)):'Apuntar algo hecho'}</h3>
-    <div class="${pre?'hidden':''}"><span class="clab">¿Qué hiciste?</span><div class="chips" data-chips="lab">${gruposLabores(labs).map(([t,l])=>`<div class="clab" style="width:100%;margin:8px 0 2px">${t}</div>${l.map(L=>`<button type="button" class="chip ${L.id===pl?'on':''}" data-val="${L.id}">${esc(L.nombre)}</button>`).join('')}`).join('')}<div class="clab" style="width:100%;margin:8px 0 2px">📝 Otra</div><button type="button" class="chip ${pl==='_otra'?'on':''}" data-val="_otra">Otra cosa (escríbela)</button></div></div><input type="hidden" name="lab" value="${pl}">
-    <label id="lOtra" class="${pl==='_otra'?'':'hidden'}">Escribe qué<input name="otra" autocomplete="off" placeholder="p. ej. Curar el suelo"></label>
+    <div class="${pre?'hidden':''}"><span class="clab">¿Qué hiciste? <span class="mut">(puedes marcar varias, p. ej. dos curas que fueron en la misma cuba)</span></span><div class="chips" data-multi="lab">${gruposLabores(labs).map(([t,l])=>`<div class="clab" style="width:100%;margin:8px 0 2px">${t}</div>${l.map(L=>`<button type="button" class="chip ${L.id===pl?'on':''}" data-val="${L.id}">${esc(L.nombre)}</button>`).join('')}`).join('')}<div class="clab" style="width:100%;margin:8px 0 2px">📝 Otra</div><button type="button" class="chip" data-val="_otra">Otra cosa (escríbela)</button></div>
+      <div class="chips mini" style="margin-top:6px"><button type="button" class="chip" data-ir="parte">👷 Día de trabajo o recogida</button><button type="button" class="chip" data-ir="pesada">⚖️ Pesada</button><button type="button" class="chip" data-ir="factura">📄 Factura o compra</button><button type="button" class="chip" data-ir="gasto">💶 Gasto</button></div></div><input type="hidden" name="lab" value="${pl}">
+    <label id="lOtra" class="hidden">Escribe qué<input name="otra" autocomplete="off" placeholder="p. ej. Curar el suelo"></label>
     <label>¿Qué día lo hiciste?<input type="date" name="fecha" value="${fecha||hoy()}" max="${hoy()}" required></label>
     <div class="chips mini" style="margin:-4px 0 10px"><button type="button" class="chip" data-qf="fecha" data-n="0">Hoy</button><button type="button" class="chip" data-qf="fecha" data-n="-1">Ayer</button><button type="button" class="chip" data-qf="fecha" data-n="-2">Anteayer</button><button type="button" class="chip" data-qf="fecha" data-n="-7">Hace una semana</button></div>
     <div class="${glob?'hidden':''}"><span class="clab">¿Dónde?</span><div class="chips" data-multi="fincas">${fs.map(f=>`<button type="button" class="chip ${pf.includes(f.id)?'on':''}" data-val="${f.id}">${esc(f.nombre)}</button>`).join('')}</div></div><input type="hidden" name="fincas" value="${pf.join(',')}">
-    <label>¿Cuánto gastaste? (€, opcional)<input name="importe" inputmode="decimal" autocomplete="off" class="big" placeholder="0"></label>
-    <div id="lCat" class="hidden"><span class="clab">¿De qué fue el gasto?</span><div class="chips" data-chips="cat">${AJ.cats.map(c=>`<button type="button" class="chip" data-val="${esc(c)}">${esc(c)}</button>`).join('')}</div><input type="hidden" name="cat" value=""></div>
-    <label>Notas (qué echaste, cuánto, quién…)<input name="notas" autocomplete="off"></label>
-    <p class="mut">Si echaste productos del almacén, mejor apúntalo como <a href="#" onclick="event.preventDefault();$('#dlg').close();abrirAplicacion()">curación</a>: descuenta el almacén y va al cuaderno de campo.</p>
+    <div id="lGasto"><label>¿Cuánto gastaste? (€, opcional)<input name="importe" inputmode="decimal" autocomplete="off" class="big" placeholder="0"></label>
+    <div id="lCat" class="hidden"><span class="clab">¿De qué fue el gasto?</span><div class="chips" data-chips="cat">${AJ.cats.map(c=>`<button type="button" class="chip" data-val="${esc(c)}">${esc(c)}</button>`).join('')}</div><input type="hidden" name="cat" value=""></div></div>
+    <label>Notas (quién, cómo…)<input name="notas" autocomplete="off"></label>
+    <p class="mut hidden" id="lAlm">Lo que echaste se apunta en el paso siguiente, con tus cubas y el almacén: lo descuenta y va al cuaderno de campo. Si marcaste varias curas, van en una sola cuba.</p>
     <div class="row acciones" style="justify-content:flex-end"><button type="button" class="btn sec" onclick="$('#dlg').close()">Cancelar</button><button class="btn" id="fOk">Guardar</button></div>`;
   const F=$('#frm'); activarChips(F);
   const ponCat=c=>{ F.cat.value=c; F.querySelectorAll('[data-chips=cat] .chip').forEach(b=>b.classList.toggle('on',b.dataset.val===c)); };
-  ponCat(catDeLabor(F.lab.value));
-  F.lab.addEventListener('change',()=>{ $('#lOtra').classList.toggle('hidden',F.lab.value!=='_otra'); ponCat(catDeLabor(F.lab.value)); });
+  const selL=()=>F.lab.value.split(',').filter(Boolean), alm=()=>selL().filter(usaAlmacen);
+  const ver=()=>{ const s=selL(), a=alm(); $('#lOtra').classList.toggle('hidden',!s.includes('_otra')); ponCat(catDeLabor(s.find(x=>!usaAlmacen(x))||s[0]||''));
+    $('#lGasto').classList.toggle('hidden',!!a.length&&a.length===s.length); $('#lAlm').classList.toggle('hidden',!a.length);
+    $('#fOk').textContent=a.length?'Siguiente: ¿qué echaste? →':'Guardar'; };
+  F.lab.addEventListener('change',ver); ver();
+  F.querySelectorAll('[data-ir]').forEach(b=>b.onclick=()=>{ const f=F.fecha.value||hoy(), k=b.dataset.ir; $('#dlg').close();
+    if(k==='parte') abrirParte({fecha:f}); else if(k==='pesada') abrir('pesadas'); else if(k==='factura') escanear(); else abrir('gastos'); });
   F.otra.addEventListener('input',()=>{ const t=F.otra.value.toLowerCase(); ponCat(/abon|fertil/.test(t)?'Abonos':/cur|herbic|trat|cobre|insect|mosca|glifos/.test(t)?'Fitosanitarios':/gasoil|gasóleo/.test(t)?'Gasoil / gasolina':/repar|aver/.test(t)?'Averías y reparaciones':'Otros'); });
   F.importe.addEventListener('input',()=>$('#lCat').classList.toggle('hidden',!(parseFloat(F.importe.value.replace(',','.'))>0)));
   F.onsubmit=async e=>{ e.preventDefault();
-    const lab=F.lab.value==='_otra'?F.otra.value.trim():F.lab.value; if(!lab){ toast('Escribe qué hiciste'); return; }
+    const s=selL(); if(!s.length){ toast('Elige qué hiciste'); return; } if(s.includes('_otra')&&!F.otra.value.trim()){ toast('Escribe qué hiciste'); return; }
     const fids=glob?[]:F.fincas.value?F.fincas.value.split(','):[]; if(!glob&&!fids.length&&fs.length>1){ toast('Elige al menos una finca'); return; }
-    const fecha=F.fecha.value||hoy(), imp=cent(parseFloat(F.importe.value.replace(',','.'))||0), notas=F.notas.value.trim()||null, nom=nomLabor(lab);
+    const fecha=F.fecha.value||hoy(), notas=F.notas.value.trim()||null, cur=alm(), lbs=s.filter(x=>!usaAlmacen(x)).map(x=>x==='_otra'?F.otra.value.trim():x);
+    const imp=lbs.length?cent(parseFloat(F.importe.value.replace(',','.'))||0):0, nom=lbs.map(nomLabor).join(' + ');
+    // lo que lleva productos del almacén va a la curación (una sola cuba aunque sean varias labores)
+    const aCuracion=()=>{ const mo=motivoDeLabor({labor:cur[0]})||'', cu=mo?cubasEstandar().find(c=>c.motivo===mo):null;
+      abrirAplicacion(null, cu?.id||null, {fecha, finca_id:fids[0]||null, motivo:mo, notas:[cur.map(nomLabor).join(' + '),notas].filter(Boolean).join(' · '), otras:fids.slice(1)}); };
+    if(!lbs.length){ $('#dlg').close(); aCuracion(); return; }
     $('#fOk').disabled=true;
-    const r=await insertar('labores',(fids.length?fids:[null]).map(fid=>({labor:lab,finca_id:fid,estado:'hecha',fecha,...(notas?{notas}:{})})));
+    const r=await insertar('labores',lbs.flatMap(lab=>(fids.length?fids:[null]).map(fid=>({labor:lab,finca_id:fid,estado:'hecha',fecha,...(notas?{notas}:{})}))));
     if(!r.ok){ $('#fOk').disabled=false; toast('Error: '+motivoError(r.error)); return; }
     let rg=null;
     if(imp>0){ // el gasto se reparte entre las fincas elegidas según sus olivos
@@ -5051,6 +5064,7 @@ function abrirLaborHecha(fecha, pre){
       rg=await insertar('gastos',filas); if(!rg.ok) toast('La labor se guardó, pero el gasto no: '+motivoError(rg.error)); }
     $('#dlg').close(); SUB.calMes=fecha.slice(0,7); SUB.calDia=fecha;
     if(!r.offline) await Promise.all([cargar('labores'),rg&&rg.ok&&!rg.offline?cargar('gastos'):null]); render();
+    if(cur.length){ aCuracion(); return; }
     toast(`Apuntado: ${nom}${imp>0?' · '+eur(imp):''}`, r.offline?null:async()=>{ await sb.from('olv_labores').delete().in('id',r.filas.map(f=>f.id)); if(rg&&rg.ok) await sb.from('olv_gastos').delete().in('id',rg.filas.map(f=>f.id)); await Promise.all([cargar('labores'),cargar('gastos')]); render(); }); };
   $('#dlg').showModal(); }
 function proximaCita(){
